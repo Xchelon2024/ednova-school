@@ -1,0 +1,290 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <!-- Header -->
+
+    <div class="mb-4 d-flex align-items-center justify-content-between flex-wrap gap-3">
+
+        <div class="d-flex align-items-center gap-3">
+            <!-- Profile Picture / Avatar Display -->
+            <div class="position-relative">
+                {% if request.user.profile_picture %}
+                    <img src="{{ request.user.profile_picture.url }}" alt="Profile Picture" class="rounded-circle border shadow-sm" style="width: 64px; height: 64px; object-fit: cover;">
+                {% else %}
+                    <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold shadow-sm" style="width: 64px; height: 64px; font-size: 1.5rem;">
+                        {{ request.user.first_name|slice:":1"|upper }}{{ request.user.last_name|slice:":1"|upper }}
+                    </div>
+                {% endif %}
+            </div>
+
+            <div>
+                <h2 class="mb-1">
+                    Welcome, {{ teacher.full_name }}
+                </h2>
+
+                <p class="text-muted mb-0">
+                    Teacher Dashboard
+                </p>
+            </div>
+        </div>
+
+        <!-- Change Password Action -->
+        <div>
+            <a href="{% url 'accounts:change_password' %}" class="btn btn-outline-secondary btn-sm">
+                <i class="fas fa-key me-1"></i> Change Password
+            </a>
+        </div>
+
+    </div>
+
+
+    <!-- Statistics -->
+
+    <div class="row g-3 mb-4">
+
+        <div class="col-md-4">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body">
+
+                    <div class="text-muted small">
+                        Subjects
+                    </div>
+
+                    <h3 class="mb-0">
+                        {{ subject_count }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-4">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body">
+
+                    <div class="text-muted small">
+                        Classes
+                    </div>
+
+                    <h3 class="mb-0">
+                        {{ class_count }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="col-md-4">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-body">
+
+                    <div class="text-muted small">
+                        Teaching Assignments
+                    </div>
+
+                    <h3 class="mb-0">
+                        {{ assignment_count }}
+                    </h3>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+ <!-- Teaching Assignments -->
+<div class="card border-0 shadow-sm">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <div>
+                <h5 class="mb-1">My Subjects</h5>
+                <div class="small text-muted">Your current teaching assignments</div>
+            </div>
+        </div>
+
+        <div class="table-responsive">
+            <table id="teaching-assignments-table" class="table table-hover align-middle mb-0 w-100">
+                <thead class="table-light">
+                    <tr>
+                        <th>#</th>
+                        <th>Subject</th>
+                        <th>Class</th>
+                        <th>Arm</th>
+                        <th class="no-sort">Action</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for assignment in assignments %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td>
+                                <strong>{{ assignment.subject }}</strong>
+                            </td>
+                            <td>{{ assignment.academic_class }}</td>
+                            <td>{{ assignment.class_arm.name }}</td>
+                            <td>
+                                <a
+                                    href="{% url 'results:teacher_result_entry' assignment.id %}"
+                                    class="btn btn-sm btn-outline-primary"
+                                >
+                                    Enter Results
+                                </a>
+                            </td>
+                        </tr>
+                    {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-5">
+                                No teaching assignments found.
+                            </td>
+                        </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+    {% if class_teacher_assignment %}
+
+<div class="card border-0 shadow-sm mb-4">
+
+    <div class="card-body">
+
+        <div class="d-flex justify-content-between align-items-center mb-3">
+
+            <div>
+
+                <h5 class="mb-1">
+                    <i class="fas fa-chalkboard-teacher me-2"></i>
+                    Class Teacher
+                </h5>
+
+                <div class="small text-muted">
+                    You are the class teacher for
+                    {{ class_teacher_assignment.class_arm }}
+                </div>
+
+            </div>
+
+            <div>
+
+                <span class="badge bg-success">
+                    Active
+                </span>
+
+            </div>
+
+        </div>
+
+
+        <div class="row g-3 mb-3">
+
+            <div class="col-md-6">
+
+                <div class="border rounded p-3">
+
+                    <div class="small text-muted">
+                        Class
+                    </div>
+
+                    <strong>
+                        {{ class_teacher_assignment.class_arm.academic_class }}
+                    </strong>
+
+                </div>
+
+            </div>
+
+
+            <div class="col-md-6">
+
+                <div class="border rounded p-3">
+
+                    <div class="small text-muted">
+                        Students
+                    </div>
+
+                    <strong>
+                        {{ class_teacher_student_count }}
+                    </strong>
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+
+<div class="d-flex gap-2 flex-wrap">
+
+ {% if class_teacher_assignment %}
+    <a href="{% url 'attendance:register' class_arm_id=class_teacher_assignment.class_arm.id %}"
+       class="btn btn-outline-primary">
+        <i class="fas fa-calendar-check me-1"></i>
+        Take Attendance
+    </a>
+{% endif %}
+
+    <a
+        href="{% url 'results:class_teacher_assessment' class_arm_id=class_teacher_assignment.class_arm.id %}"
+        class="btn btn-outline-success"
+    >
+        <i class="fas fa-clipboard-check me-1"></i>
+        Report Assessment
+    </a>
+
+    <a
+        href="{% url 'staff:class_teacher_students' %}"
+        class="btn btn-primary"
+    >
+        <i class="fas fa-users me-1"></i>
+        Manage Students
+    </a>
+
+</div>
+
+</div>
+
+{% endif %}
+
+</div>
+
+
+<script>
+    $(document).ready(function () {
+        $('#teaching-assignments-table').DataTable({
+            pageLength: 10,
+            responsive: true,
+            ordering: true,
+            columnDefs: [
+                { orderable: false, targets: 'no-sort' } // Disables sorting on the Action column
+            ],
+            language: {
+                search: "_INPUT_",
+                searchPlaceholder: "Search subjects...",
+                emptyTable: "No teaching assignments found."
+            }
+        });
+    });
+</script>
+
+{% endblock %}

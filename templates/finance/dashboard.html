@@ -1,0 +1,228 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="container-fluid finance-page">
+  <!-- HEADER -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="fw-bold mb-1">Finance Dashboard</h3>
+      <div class="text-muted">
+        {{ academic_session }} {% if selected_term %} · {{ selected_term.name }}
+        Term{% endif %}
+      </div>
+    </div>
+
+    <div>
+      <a href="{% url 'finance:fee_structure_list' %}" class="btn-primary">
+        <i class="fas fa-file-invoice-dollar"></i> Fee Structures
+      </a>
+      <a href="{% url 'finance:invoice_list' %}" class="btn-ghost">
+        <i class="fas fa-file-invoice"></i> Invoices
+      </a>
+      <a href="{% url 'dashboard' %}" class="btn btn-sm btn-outline-secondary">
+        <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
+      </a>
+    </div>
+  </div>
+
+  <!-- TERM FILTER -->
+  <div class="panel panel-shadow mb-4">
+    <div class="panel-body">
+      <form method="get">
+        <div class="row align-items-end">
+          <div class="col-md-8">
+            <label class="fw-bold">Academic Term</label>
+            <select
+              name="term"
+              class="form-control"
+              onchange="this.form.submit()"
+            >
+              {% for term in terms %}
+              <option
+                value="{{ term.id }}"
+                {%
+                if
+                selected_term
+                and
+                selected_term.id=""
+                ="term.id"
+                %}selected{%
+                endif
+                %}
+              >
+                {{ term.name }} Term
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- FINANCIAL SUMMARY -->
+  <div class="row">
+    <div class="col-md-4 mb-4">
+      <div class="stat-card primary">
+        <div class="stat-label">Total Billed</div>
+        <div class="stat-value">₦{{ total_billed|floatformat:2 }}</div>
+        <div class="stat-note">
+          {{ invoice_count }} invoice{{ invoice_count|pluralize }}
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+      <div class="stat-card success">
+        <div class="stat-label">Total Collected</div>
+        <div class="stat-value">₦{{ total_collected|floatformat:2 }}</div>
+        <div class="stat-note">Money received</div>
+      </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+      <div class="stat-card danger">
+        <div class="stat-label">Outstanding</div>
+        <div class="stat-value">₦{{ outstanding|floatformat:2 }}</div>
+        <div class="stat-note">Balance yet to be collected</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row">
+    <div class="col-md-4 mb-4">
+      <div class="stat-card">
+        <div class="stat-label">Students Billed</div>
+
+        <div class="stat-value">{{ students_billed }}</div>
+
+        <div class="stat-note">Students with invoices</div>
+      </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+      <div class="stat-card danger">
+        <div class="stat-label">Students Owing</div>
+
+        <div class="stat-value">{{ students_owing }}</div>
+
+        <div class="stat-note">Students with outstanding balance</div>
+      </div>
+    </div>
+
+    <div class="col-md-4 mb-4">
+      <div class="stat-card success">
+        <div class="stat-label">Collection Rate</div>
+
+        <div class="stat-value">{{ collection_rate }}%</div>
+
+        <div class="stat-note">Amount collected vs billed</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INVOICE STATUS -->
+  <div class="panel panel-shadow mb-4">
+    <div class="panel-header"><strong>Invoice Status</strong></div>
+    <div class="panel-body">
+      <div class="row text-center">
+        <div class="col-md-4 mb-3">
+          <div class="status-tile success">
+            <h3>{{ paid_count }}</h3>
+            <div class="text-muted">Paid</div>
+          </div>
+        </div>
+        <div class="col-md-4 mb-3">
+          <div class="status-tile warning">
+            <h3>{{ partial_count }}</h3>
+            <div class="text-muted">Partially Paid</div>
+          </div>
+        </div>
+        <div class="col-md-4 mb-3">
+          <div class="status-tile danger">
+            <h3>{{ unpaid_count }}</h3>
+            <div class="text-muted">Unpaid</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel panel-shadow mb-4">
+    <div class="panel-header">
+      <strong>Additional Charges</strong>
+    </div>
+
+    <div class="panel-body">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <div class="text-muted small">
+            Damage, examinations, uniforms and other charges
+          </div>
+
+          <h3 class="fw-bold mb-0">₦{{ additional_charges|floatformat:2 }}</h3>
+        </div>
+
+        <a href="{% url 'finance:invoice_list' %}" class="btn-ghost">
+          View Invoices
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- QUICK ACTIONS -->
+  <div class="panel panel-shadow">
+    <div class="panel-header"><strong>Quick Actions</strong></div>
+    <div class="panel-body">
+      <div class="row">
+        <div class="col-md-4 mb-3">
+          <a
+            href="{% url 'finance:fee_structure_list' %}"
+            class="btn-outline-primary btn-block"
+          >
+            <i class="fas fa-layer-group"></i> Manage Fee Structures
+          </a>
+        </div>
+        <div class="col-md-4 mb-3">
+          <a
+            href="{% url 'finance:outstanding_fees_report' %}"
+            class="btn-outline-success btn-block"
+          >
+            <i class="fas fa-plus"></i> Outstanding Fees
+          </a>
+        </div>
+        <div class="col-md-4 mb-3">
+          <a
+            href="{% url 'finance:invoice_list' %}"
+            class="btn-outline-secondary btn-block"
+          >
+            <i class="fas fa-file-invoice"></i> View All Invoices
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  /* Page-specific only — buttons, panels, stat-cards all come from base.css */
+  .finance-page .status-tile {
+    padding: 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+  }
+  .finance-page .status-tile h3 {
+    font-weight: 700;
+    margin-bottom: 0.15rem;
+  }
+  .finance-page .status-tile.success h3 {
+    color: var(--tier-excellent);
+  }
+  .finance-page .status-tile.warning h3 {
+    color: var(--tier-pass);
+  }
+  .finance-page .status-tile.danger h3 {
+    color: var(--tier-fail);
+  }
+</style>
+
+{% endblock %}

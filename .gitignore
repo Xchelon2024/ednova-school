@@ -1,0 +1,17 @@
+# Python / Virtual Environment
+*.pyc
+__pycache__/
+venv/
+env/
+.venv/
+
+# Django local database & static
+db.sqlite3
+/staticfiles/
+/media/
+
+# IDE / OS settings
+.vscode/
+.idea/
+.DS_Store
+*.log

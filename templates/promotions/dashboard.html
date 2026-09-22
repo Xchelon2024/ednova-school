@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container my-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <h2>Promotion Management Dashboard</h2>
+    <span class="badge bg-primary fs-6">Session: {{ current_session }}</span>
+  </div>
+
+  <div class="row">
+    {% for arm in class_arms %}
+      <div class="col-md-4 mb-3">
+        <div class="card shadow-sm h-100">
+          <div class="card-body">
+            <h5 class="card-title fw-bold">{{ arm.academic_class.name }} {{ arm.name }}</h5>
+            <p class="text-muted small">Select an action to configure criteria or manage student promotions.</p>
+            <div class="d-grid gap-2">
+              <a href="{% url 'promotions:set_criteria' arm.id %}" class="btn btn-outline-primary btn-sm">
+                Set Criteria & Pass Marks
+              </a>
+              <a href="{% url 'promotions:bulk_promote' arm.id %}" class="btn btn-success btn-sm">
+                Promote / Repeat Students
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

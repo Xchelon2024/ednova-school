@@ -1,0 +1,299 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}
+  Class Subjects List | School Management
+{% endblock title %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+  <!-- Header & Primary Action -->
+  <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center mb-4 gap-3">
+    <div>
+      <h3 class="fw-bold mb-1">
+        <i class="fas fa-book-reader text-primary me-2"></i>Class Subjects
+      </h3>
+      <p class="text-muted mb-0">Manage subject allocations across academic classes.</p>
+    </div>
+    <div>
+      <a href="{% url 'academics:class_subject_create' %}" class="btn btn-primary">
+        <i class="fas fa-plus-circle me-1"></i> Assign Subjects
+      </a>
+       <a href="{% url 'dashboard' %}" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
+            </a>
+    </div>
+  </div>
+
+  <!-- Search & Filter Card -->
+  <div class="card shadow-sm border-0 mb-4">
+    <div class="card-body p-3">
+      <form method="get" action="." class="row g-2 align-items-center">
+        
+        <!-- Search Keyword -->
+        <div class="col-md-4 col-lg-3">
+          <div class="input-group input-group-sm">
+            <span class="input-group-text bg-white border-end-0">
+              <i class="fas fa-search text-muted"></i>
+            </span>
+            <input 
+              type="text" 
+              name="search" 
+              class="form-control form-control-sm border-start-0" 
+              placeholder="Search class or subject..." 
+              value="{{ request.GET.search|default:'' }}"
+            >
+          </div>
+        </div>
+
+        <!-- Class Filter -->
+        <div class="col-6 col-md-3 col-lg-2">
+          <select name="academic_class" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Classes</option>
+            {% for class_obj in classes %}
+              <option value="{{ class_obj.id }}" {% if request.GET.academic_class == class_obj.id|stringformat:"s" %}selected{% endif %}>
+                {{ class_obj.name }}
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <!-- Compulsory Filter -->
+        <div class="col-6 col-md-3 col-lg-2">
+          <select name="is_compulsory" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Types</option>
+            <option value="true" {% if request.GET.is_compulsory == 'true' %}selected{% endif %}>Compulsory Only</option>
+            <option value="false" {% if request.GET.is_compulsory == 'false' %}selected{% endif %}>Elective Only</option>
+          </select>
+        </div>
+
+        <!-- Status Filter -->
+        <div class="col-6 col-md-2 col-lg-2">
+          <select name="active" class="form-select form-select-sm" onchange="this.form.submit()">
+            <option value="">All Statuses</option>
+            <option value="true" {% if request.GET.active == 'true' %}selected{% endif %}>Active</option>
+            <option value="false" {% if request.GET.active == 'false' %}selected{% endif %}>Inactive</option>
+          </select>
+        </div>
+
+        <!-- Reset & Filter Actions -->
+        <div class="col-6 col-md-2 col-lg-3 text-end ms-auto">
+          {% if request.GET.search or request.GET.academic_class or request.GET.is_compulsory or request.GET.active %}
+            <a href="{% url 'academics:class_subject_list' %}" class="btn btn-sm btn-outline-secondary me-1">
+              <i class="fas fa-undo me-1"></i> Reset
+            </a>
+          {% endif %}
+          <button type="submit" class="btn btn-sm btn-secondary">
+            <i class="fas fa-filter me-1"></i> Filter
+          </button>
+        </div>
+
+      </form>
+    </div>
+  </div>
+
+  <!-- Data Table Card -->
+  <div class="card shadow-sm border-0">
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th scope="col" class="ps-3" style="width: 50px;">#</th>
+              <th scope="col">Academic Class</th>
+              <th scope="col">Subject Name</th>
+              <th scope="col">Code</th>
+              <th scope="col">Type</th>
+              <th scope="col">Status</th>
+              <th scope="col" class="text-end pe-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in class_subjects %}
+              <tr>
+                <td class="ps-3 text-muted small">{{ forloop.counter }}</td>
+                
+                <!-- Academic Class -->
+                <td>
+                  <span class="fw-bold text-dark">{{ item.academic_class.name }}</span>
+                </td>
+
+                <!-- Subject Name & Category -->
+                <td>
+                  <div class="fw-semibold text-primary">{{ item.subject.name }}</div>
+                  {% if item.subject.category %}
+                    <small class="text-muted d-block">{{ item.subject.get_category_display }}</small>
+                  {% endif %}
+                </td>
+
+                <!-- Subject Code -->
+                <td>
+                  <span class="badge bg-light text-dark border font-monospace">{{ item.subject.code }}</span>
+                </td>
+
+                <!-- Compulsory vs Elective Badge -->
+                <td>
+                  {% if item.is_compulsory %}
+                    <span class="badge bg-danger-subtle text-danger border border-danger-subtle">Compulsory</span>
+                  {% else %}
+                    <span class="badge bg-info-subtle text-info border border-info-subtle">Elective</span>
+                  {% endif %}
+                </td>
+
+                <!-- Active / Inactive Status -->
+                <td>
+                  {% if item.active %}
+                    <span class="badge bg-success-subtle text-success border border-success-subtle">
+                      <i class="fas fa-check-circle me-1"></i>Active
+                    </span>
+                  {% else %}
+                    <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">
+                      <i class="fas fa-times-circle me-1"></i>Inactive
+                    </span>
+                  {% endif %}
+                </td>
+
+                <!-- Action Buttons -->
+                <td class="text-end pe-3">
+                  <div class="btn-group btn-group-sm" role="group">
+                    
+                    <!-- Edit Action -->
+                    <a 
+                      href="{% url 'academics:class_subject_update' item.pk %}" 
+                      class="btn btn-outline-secondary" 
+                      data-bs-toggle="tooltip" 
+                      title="Edit Assignment"
+                    >
+                      <i class="fas fa-edit"></i>
+                    </a>
+
+                    <!-- Toggle Active Status Form -->
+                    <form 
+                      method="post" 
+                      action="{% url 'academics:class_subject_toggle_status' item.pk %}" 
+                      class="d-inline"
+                    >
+                      {% csrf_token %}
+                      <button 
+                        type="submit" 
+                        class="btn btn-outline-{% if item.active %}warning{% else %}success{% endif %}" 
+                        data-bs-toggle="tooltip" 
+                        title="{% if item.active %}Deactivate{% else %}Activate{% endif %}"
+                      >
+                        <i class="fas fa-{% if item.active %}pause{% else %}play{% endif %}"></i>
+                      </button>
+                    </form>
+
+                    <!-- Delete Modal Trigger -->
+                    <button 
+                      type="button" 
+                      class="btn btn-outline-danger" 
+                      data-bs-toggle="modal" 
+                      data-bs-target="#deleteModal{{ item.pk }}"
+                      title="Delete"
+                    >
+                      <i class="fas fa-trash-alt"></i>
+                    </button>
+                  </div>
+
+                  <!-- Single Delete Confirmation Modal -->
+                  <div class="modal fade text-start" id="deleteModal{{ item.pk }}" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                      <div class="modal-content">
+                        <div class="modal-header bg-danger text-white">
+                          <h5 class="modal-title">
+                            <i class="fas fa-exclamation-triangle me-2"></i>Confirm Deletion
+                          </h5>
+                          <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                          Are you sure you want to remove <strong>{{ item.subject.name }}</strong> from <strong>{{ item.academic_class.name }}</strong>?
+                          <p class="text-muted small mt-2 mb-0">This action cannot be undone and may affect active result structures for this class.</p>
+                        </div>
+                        <div class="modal-footer">
+                          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                          <form method="post" action="{% url 'academics:class_subject_delete' item.pk %}" class="d-inline">
+                            {% csrf_token %}
+                            <button type="submit" class="btn btn-danger">Yes, Delete</button>
+                          </form>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="7" class="text-center py-5 text-muted">
+                  <i class="fas fa-book-open fa-3x mb-3 d-block text-secondary opacity-50"></i>
+                  <h5>No Class Subjects Found</h5>
+                  <p class="mb-3">There are no subject assignments matching your current filter criteria.</p>
+                  <a href="{% url 'academics:class_subject_create' %}" class="btn btn-sm btn-primary">
+                    <i class="fas fa-plus me-1"></i> Assign Subjects Now
+                  </a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Optional Footer / Count Summary -->
+
+
+   <!-- Pagination Navigation -->
+{% if class_subjects.has_other_pages %}
+<div class="card-footer bg-light py-2 px-3 d-flex flex-column flex-md-row justify-content-between align-items-center gap-2">
+  <small class="text-muted">
+    Showing {{ class_subjects.start_index }} to {{ class_subjects.end_index }} of {{ class_subjects.paginator.count }} entries
+  </small>
+
+  <nav aria-label="Class subject pagination">
+    <ul class="pagination pagination-sm mb-0">
+      
+      <!-- Previous Page Link -->
+      {% if class_subjects.has_previous %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ class_subjects.previous_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.academic_class %}&academic_class={{ request.GET.academic_class }}{% endif %}{% if request.GET.is_compulsory %}&is_compulsory={{ request.GET.is_compulsory }}{% endif %}{% if request.GET.active %}&active={{ request.GET.active }}{% endif %}">
+            Previous
+          </a>
+        </li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">Previous</span></li>
+      {% endif %}
+
+      <!-- Page Numbers -->
+      {% for num in class_subjects.paginator.page_range %}
+        {% if class_subjects.number == num %}
+          <li class="page-item active" aria-current="page"><span class="page-link">{{ num }}</span></li>
+        {% elif num > class_subjects.number|add:'-3' and num < class_subjects.number|add:'3' %}
+          <li class="page-item">
+            <a class="page-link" href="?page={{ num }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.academic_class %}&academic_class={{ request.GET.academic_class }}{% endif %}{% if request.GET.is_compulsory %}&is_compulsory={{ request.GET.is_compulsory }}{% endif %}{% if request.GET.active %}&active={{ request.GET.active }}{% endif %}">
+              {{ num }}
+            </a>
+          </li>
+        {% endif %}
+      {% endfor %}
+
+      <!-- Next Page Link -->
+      {% if class_subjects.has_next %}
+        <li class="page-item">
+          <a class="page-link" href="?page={{ class_subjects.next_page_number }}{% if request.GET.search %}&search={{ request.GET.search }}{% endif %}{% if request.GET.academic_class %}&academic_class={{ request.GET.academic_class }}{% endif %}{% if request.GET.is_compulsory %}&is_compulsory={{ request.GET.is_compulsory }}{% endif %}{% if request.GET.active %}&active={{ request.GET.active }}{% endif %}">
+            Next
+          </a>
+        </li>
+      {% else %}
+        <li class="page-item disabled"><span class="page-link">Next</span></li>
+      {% endif %}
+
+    </ul>
+  </nav>
+</div>
+{% endif %}
+
+  </div>
+</div>
+{% endblock content %}

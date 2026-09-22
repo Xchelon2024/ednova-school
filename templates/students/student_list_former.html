@@ -1,0 +1,32 @@
+<!doctype html>
+<html>
+  <head>
+    <title>Students</title>
+  </head>
+  <body>
+    <h2>Students</h2>
+
+    <table border="1">
+      <tr>
+        <th>Registration No.</th>
+        <th>Name</th>
+        <th>Class</th>
+      </tr>
+
+      {% for student in students %}
+
+      <tr>
+        <a href="{% url 'students:detail' student.pk %}">
+          {{ student.full_name }}
+        </a>
+        <td>{{ student.registration_number }}</td>
+
+        <td>{{ student.full_name }}</td>
+
+        <td>{{ student.academic_class }}</td>
+      </tr>
+
+      {% endfor %}
+    </table>
+  </body>
+</html>

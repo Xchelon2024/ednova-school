@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+
+{% block extra_css %}
+<style>
+    /* Student Header Card */
+    .student-header-card {
+        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        border: none;
+        border-radius: 12px;
+    }
+
+    /* Quick Comment Snippet Chips */
+    .comment-chip {
+        cursor: pointer;
+        transition: all 0.2s ease;
+        border: 1px solid #dee2e6;
+        background-color: #ffffff;
+        font-size: 0.85rem;
+    }
+
+    .comment-chip:hover {
+        background-color: #e9ecef;
+        border-color: #0d6efd;
+        color: #0d6efd;
+        transform: translateY(-1px);
+    }
+
+    /* Focus & Styling for Textarea */
+    .comment-textarea {
+        border-radius: 10px;
+        resize: vertical;
+        font-size: 0.95rem;
+        line-height: 1.6;
+    }
+
+    .comment-textarea:focus {
+        border-color: #0d6efd;
+        box-shadow: 0 0 0 0.25rem rgba(13, 110, 253, 0.15);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+    <!-- NAVIGATION HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <a href="{% url 'results:class_teacher_assessment' class_arm.id %}?term={{ selected_term.id }}" 
+           class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <i class="fas fa-arrow-left me-1"></i> Back to Assessments
+        </a>
+        <span class="badge bg-light text-dark border px-3 py-2 rounded-pill fs-6">
+            <i class="fas fa-calendar-alt me-1 text-primary"></i> {{ selected_term.name }} Term
+        </span>
+    </div>
+
+    <!-- STUDENT HEADER PROFILE CARD -->
+    <div class="card student-header-card shadow-sm mb-4">
+        <div class="card-body p-3 p-md-4">
+            <div class="row align-items-center">
+                <div class="col-auto">
+                    {% if student.passport %}
+                        <img src="{{ student.passport.url }}" alt="{{ student.user.get_full_name }}" class="rounded-circle shadow-sm" style="width: 64px; height: 64px; object-fit: cover;">
+                    {% else %}
+                        <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 64px; height: 64px; font-size: 1.5rem; font-weight: bold;">
+                            {{ student.user.first_name|slice:":1" }}{{ student.user.last_name|slice:":1" }}
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="col">
+                    <h4 class="fw-bold mb-1 text-dark">{{ student.user.get_full_name }}</h4>
+                    <div class="text-muted small d-flex flex-wrap align-items-center gap-2">
+                        <span><i class="fas fa-id-card me-1"></i>{{ student.registration_number }}</span>
+                        <span>•</span>
+                        <span><i class="fas fa-school me-1"></i>{{ class_arm }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN COMMENT FORM -->
+    <div class="row justify-content-center">
+        <div class="col-lg-10">
+            <form method="post" id="commentForm">
+                {% csrf_token %}
+                <input type="hidden" name="term" value="{{ selected_term.id }}">
+
+                <div class="card border-0 shadow-sm rounded-3 overflow-hidden mb-4">
+                    
+                    <!-- CARD HEADER -->
+                    <div class="card-header bg-white border-bottom py-3 px-3 px-md-4 d-flex align-items-center gap-2">
+                        <div class="p-2 bg-primary-subtle text-primary rounded-3">
+                            <i class="fas fa-comment-dots fa-lg"></i>
+                        </div>
+                        <div>
+                            <h5 class="fw-bold mb-0 text-dark">Class Teacher's Remarks</h5>
+                            <small class="text-muted">Enter customized feedback or select a template remark below.</small>
+                        </div>
+                    </div>
+
+                    <!-- CARD BODY -->
+                    <div class="card-body p-3 p-md-4">
+
+                        <!-- QUICK REMARK TEMPLATES / SNIPPETS -->
+                        <div class="mb-4">
+                            <label class="form-label fw-bold text-muted small text-uppercase mb-2">
+                                <i class="fas fa-bolt text-warning me-1"></i> Quick Remarks (Click to Insert)
+                            </label>
+                            <div class="d-flex flex-wrap gap-2">
+                                <span class="badge comment-chip py-2 px-3 text-dark font-normal" onclick="insertTemplate('An excellent performance. Keep up the brilliant work!')">
+                                    🌟 Excellent Performance
+                                </span>
+                                <span class="badge comment-chip py-2 px-3 text-dark font-normal" onclick="insertTemplate('A good result. With more effort, higher grades are attainable.')">
+                                    👍 Good Effort
+                                </span>
+                                <span class="badge comment-chip py-2 px-3 text-dark font-normal" onclick="insertTemplate('A fair performance. Needs to pay more attention in class and study regularly.')">
+                                    📈 Fair / Needs Focus
+                                </span>
+                                <span class="badge comment-chip py-2 px-3 text-dark font-normal" onclick="insertTemplate('An unsatisfactory result. Requires close monitoring and academic guidance.')">
+                                    ⚠️ Needs Improvement
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- TEXTAREA INPUT -->
+                        <div class="mb-2">
+                            <label for="commentTextarea" class="form-label fw-bold">
+                                Comment Details
+                            </label>
+                            <textarea
+                                id="commentTextarea"
+                                name="comment"
+                                class="form-control comment-textarea p-3"
+                                rows="6"
+                                placeholder="Write your overall evaluation of the student's academic progress and conduct..."
+                            >{{ comment.comment|default:"" }}</textarea>
+                        </div>
+
+                        <!-- CHARACTER / WORD COUNTER -->
+                        <div class="d-flex justify-content-end text-muted small">
+                            <span id="counterDisplay">0 words | 0 characters</span>
+                        </div>
+
+                    </div>
+
+                    <!-- CARD FOOTER / ACTIONS -->
+                    <div class="card-footer bg-light border-top p-3 d-flex justify-content-between align-items-center">
+                        <a href="{% url 'results:class_teacher_assessment' class_arm.id %}?term={{ selected_term.id }}" 
+                           class="btn btn-outline-secondary rounded-pill px-4">
+                            Cancel
+                        </a>
+                        <button type="submit" class="btn btn-primary rounded-pill px-4 shadow-sm">
+                            <i class="fas fa-save me-2"></i> Save Comment
+                        </button>
+                    </div>
+
+                </div>
+            </form>
+        </div>
+    </div>
+
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    // Quick Insert Template Functionality
+    function insertTemplate(text) {
+        const textarea = document.getElementById('commentTextarea');
+        textarea.value = text;
+        textarea.focus();
+        updateCounter();
+    }
+
+    // Live Word & Character Counter
+    function updateCounter() {
+        const textarea = document.getElementById('commentTextarea');
+        const text = textarea.value.trim();
+        const charCount = textarea.value.length;
+        const wordCount = text ? text.split(/\s+/).length : 0;
+        
+        document.getElementById('counterDisplay').textContent = `${wordCount} words | ${charCount} characters`;
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const textarea = document.getElementById('commentTextarea');
+        textarea.addEventListener('input', updateCounter);
+        updateCounter(); // Initial computation
+    });
+</script>
+{% endblock %}

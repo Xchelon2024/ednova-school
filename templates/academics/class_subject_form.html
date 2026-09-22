@@ -1,0 +1,196 @@
+
+
+
+
+
+
+
+
+{% extends "base.html" %} {% load static %} {% block title %} Assign Subjects to
+Class | School Management {% endblock title %} {% block content %}
+
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="dash-title mb-1">Bulk Assign Subjects to Class</h3>
+
+    <div class="dash-subtitle">{{ academic_session }}</div>
+  </div>
+
+  <div>
+    <a href="{% url 'academics:class_subject_list' %}" class="btn btn-sm btn-outline-secondary">
+      <i class="fas fa-arrow-left me-1"></i> Back to Subjects List
+    </a>
+
+
+  </div>
+</div>
+<div class="card">
+
+  <div class="card-body">
+    
+   <form method="post" novalidate>
+            {% csrf_token %} {% if form.non_field_errors %}
+            <div
+              class="alert alert-danger alert-dismissible fade show"
+              role="alert"
+            >
+              {% for error in form.non_field_errors %}
+              <div>
+                <i class="fas fa-exclamation-circle me-2"></i>{{ error }}
+              </div>
+              {% endfor %}
+              <button
+                type="button"
+                class="btn-close"
+                data-bs-dismiss="alert"
+                aria-label="Close"
+              ></button>
+            </div>
+            {% endif %}
+
+            <!-- Target Class Selection -->
+            <div class="mb-4">
+              <label
+                for="{{ form.academic_class.id_for_label }}"
+                class="form-label fw-bold"
+              >
+                Academic Class <span class="text-danger">*</span>
+              </label>
+              {{ form.academic_class }} {% if form.academic_class.errors %}
+              <div class="text-danger small mt-1">
+                {% for error in form.academic_class.errors %}
+                <div>{{ error }}</div>
+                {% endfor %}
+              </div>
+              {% endif %}
+            </div>
+
+            <!-- Subject Selection Grid -->
+            <div class="mb-4">
+              <div
+                class="d-flex justify-content-between align-items-center mb-2"
+              >
+                <label class="form-label fw-bold mb-0">
+                  Select Subjects <span class="text-danger">*</span>
+                </label>
+                <div>
+                  <button
+                    type="button"
+                    id="selectAll"
+                    class="btn btn-xs btn-outline-primary btn-sm me-1"
+                  >
+                    Select All
+                  </button>
+                  <button
+                    type="button"
+                    id="deselectAll"
+                    class="btn btn-xs btn-outline-secondary btn-sm"
+                  >
+                    Deselect All
+                  </button>
+                </div>
+              </div>
+
+              {% if form.subjects.errors %}
+              <div class="text-danger small mb-2">
+                {% for error in form.subjects.errors %}
+                <div>{{ error }}</div>
+                {% endfor %}
+              </div>
+              {% endif %}
+
+              <div
+                class="border rounded p-3 bg-light"
+                style="max-height: 320px; overflow-y: auto"
+              >
+                <div class="row g-2">
+                  {% for choice in form.subjects %}
+                  <div class="col-md-6 col-lg-4">
+                    <div
+                      class="form-check bg-white p-2 border rounded shadow-sm h-100"
+                    >
+                      {{ choice.tag }}
+                      <label
+                        class="form-check-label text-dark fw-medium ms-1"
+                        for="{{ choice.id_for_label }}"
+                      >
+                        {{ choice.choice_label }}
+                      </label>
+                    </div>
+                  </div>
+                  {% endfor %}
+                </div>
+              </div>
+              <small class="text-muted mt-1 d-block"
+                >{{ form.subjects.help_text }}</small
+              >
+            </div>
+
+            <!-- Configuration Flags -->
+            <div class="row bg-light p-3 rounded mx-0 mb-4 border">
+              <div class="col-md-6 mb-2 mb-md-0">
+                <div class="form-check form-switch">
+                  {{ form.is_compulsory }}
+                  <label
+                    class="form-check-label fw-bold"
+                    for="{{ form.is_compulsory.id_for_label }}"
+                  >
+                    Mark as Compulsory
+                  </label>
+                </div>
+                <small class="text-muted d-block ms-4"
+                  >Applies to all selected subjects.</small
+                >
+              </div>
+
+              <div class="col-md-6">
+                <div class="form-check form-switch">
+                  {{ form.active }}
+                  <label
+                    class="form-check-label fw-bold"
+                    for="{{ form.active.id_for_label }}"
+                  >
+                    Active
+                  </label>
+                </div>
+                <small class="text-muted d-block ms-4"
+                  >Available for result entry & timetabling.</small
+                >
+              </div>
+            </div>
+
+            <div class="d-flex justify-content-end gap-2">
+              <a
+                href="{% url 'academics:class_subject_list' %}"
+                class="btn btn-outline-secondary"
+              >
+                Cancel
+              </a>
+              <button type="submit" class="btn btn-primary px-4">
+                <i class="fas fa-save me-1"></i> Save Assignments
+              </button>
+            </div>
+          </form>
+</div>
+
+
+  </div>
+ 
+
+
+
+<script>
+  document.getElementById("selectAll").addEventListener("click", function () {
+    document
+      .querySelectorAll('input[name="subjects"]')
+      .forEach((cb) => (cb.checked = true));
+  });
+  document.getElementById("deselectAll").addEventListener("click", function () {
+    document
+      .querySelectorAll('input[name="subjects"]')
+      .forEach((cb) => (cb.checked = false));
+  });
+</script>
+{% endblock %}
+

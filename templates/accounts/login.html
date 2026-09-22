@@ -1,0 +1,112 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+    <title>Xchelon School Mgt System</title>
+    <meta
+      content="width=device-width, initial-scale=1.0, shrink-to-fit=no"
+      name="viewport"
+    />
+    <link
+      rel="icon"
+      href="{% static 'assets/img/kaiadmin/favicon.ico' %}"
+      type="image/x-icon"
+    />
+
+    <!-- Fonts and icons -->
+    <script src="{% static 'assets/js/plugin/webfont/webfont.min.js' %}"></script>
+    <script>
+      WebFont.load({
+        google: { families: ["Public Sans:300,400,500,600,700"] },
+        custom: {
+          families: [
+            "Font Awesome 5 Solid",
+            "Font Awesome 5 Regular",
+            "Font Awesome 5 Brands",
+            "simple-line-icons",
+          ],
+          urls: ["{% static 'assets/css/fonts.min.css' %}"],
+        },
+        active: function () {
+          sessionStorage.fonts = true;
+        },
+      });
+    </script>
+
+    <!-- CSS Files -->
+    <link rel="stylesheet" href="{% static 'assets/css/bootstrap.min.css' %}" />
+    <link rel="stylesheet" href="{% static 'assets/css/plugins.min.css' %}" />
+    <link rel="stylesheet" href="{% static 'assets/css/kaiadmin.min.css' %}" />
+
+    <!-- CSS Just for demo purpose, don't include it in your project -->
+    <link rel="stylesheet" href="{% static 'assets/css/demo.css' %}" />
+  </head>
+
+  <body class="bg-gradient-primary">
+    <div class="container">
+      <!-- Outer Row -->
+      <div class="row justify-content-center">
+        <div class="col-xl-10 col-lg-12 col-md-9">
+          <div class="card o-hidden border-0 shadow-lg my-5">
+            <div class="card-body p-0">
+              <!-- Nested Row within Card Body -->
+              <div class="row">
+                <div class="col-lg-6 d-none d-lg-block bg-login-image"></div>
+                <div class="col-lg-6">
+                  <div class="card shadow mt-5">
+                    <div class="card-header text-center">
+                      <h4 class="mb-0">School Management System</h4>
+                    </div>
+
+                    <div class="card-body">
+                      {% if messages %} {% for message in messages %}
+                      <div class="alert alert-danger">{{ message }}</div>
+                      {% endfor %} {% endif %}
+
+                      <form method="post">
+                        {% csrf_token %}
+
+                        <div class="mb-3">
+                          <label class="form-label"> Username or Email </label>
+
+                          <input
+                            type="text"
+                            name="login"
+                            class="form-control"
+                            required
+                            autofocus
+                          />
+                        </div>
+
+                        <div class="mb-3">
+                          <label class="form-label"> Password </label>
+
+                          <input
+                            type="password"
+                            name="password"
+                            class="form-control"
+                            required
+                          />
+                        </div>
+
+                        <button type="submit" class="btn btn-primary w-100">
+                          Login
+                        </button>
+                      </form>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bootstrap core JavaScript-->
+    <!--   Core JS Files   -->
+    {% include "includes/scripts.html" %}
+  </body>
+</html>
+<!doctype html>

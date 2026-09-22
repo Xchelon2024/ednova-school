@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="container py-3" style="max-width: 560px;">
+  <h4>Delete School</h4>
+  <p>Are you sure you want to delete <strong>{{ school.name }}</strong>? This cannot be undone.</p>
+  <form method="post">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-danger">Yes, delete</button>
+    <a href="{% url 'core:school_list' %}" class="btn btn-light">Cancel</a>
+  </form>
+</div>
+{% endblock %}

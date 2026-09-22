@@ -1,0 +1,51 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="page-inner">
+  <!-- ============================= -->
+  <!-- BLOCK 1: TEACHER HEADER -->
+  <!-- ============================= -->
+
+  <div
+    class="d-flex align-items-left align-items-md-center flex-column flex-md-row pt-2 pb-4"
+  >
+    <div>
+      <h3 class="fw-bold mb-1">
+        {% if staff %} Welcome, {{ staff.full_name }} {% else %} Teacher
+        Dashboard {% endif %}
+      </h3>
+
+      <h6 class="text-muted mb-0">
+        {% if current_session %} {{ current_session }} {% if current_term %}
+
+        <span class="mx-1">•</span>
+
+        {{ current_term.name }} Term {% endif %} {% else %} Academic Session {%
+        endif %}
+      </h6>
+    </div>
+
+    <!-- Class Teacher Indicator -->
+
+    <div class="ms-md-auto py-2 py-md-0">
+      {% if class_teacher %}
+
+      <span class="badge bg-primary">
+        <i class="fas fa-chalkboard-teacher me-1"></i>
+
+        Class Teacher: {{ class_teacher.class_arm }}
+      </span>
+
+      {% else %}
+
+      <span class="badge bg-secondary">
+        <i class="fas fa-user-tie me-1"></i>
+
+        Subject Teacher
+      </span>
+
+      {% endif %}
+    </div>
+  </div>
+
+  {% endblock %}
+</div>

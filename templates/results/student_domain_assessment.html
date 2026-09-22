@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+
+{% block extra_css %}
+<style>
+    /* Student Header Profile */
+    .student-header-card {
+        background: linear-gradient(135deg, #f8f9fa 0%, #e9ecef 100%);
+        border: none;
+        border-radius: 12px;
+    }
+
+    /* Rating Button Custom Styling */
+    .rating-group {
+        display: flex;
+        gap: 0.5rem;
+        flex-wrap: wrap;
+    }
+
+    .rating-btn-label {
+        flex: 1;
+        min-width: 80px;
+        margin: 0;
+        cursor: pointer;
+    }
+
+    .rating-btn-label input[type="radio"] {
+        display: none;
+    }
+
+    .rating-pill {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 0.5rem 0.75rem;
+        border: 2px solid #dee2e6;
+        border-radius: 10px;
+        background-color: #ffffff;
+        color: #495057;
+        font-weight: 600;
+        transition: all 0.2s ease-in-out;
+        user-select: none;
+    }
+
+    .rating-pill .rating-num {
+        font-size: 1.1rem;
+        font-weight: 700;
+    }
+
+    .rating-pill .rating-text {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.5px;
+    }
+
+    /* Hover effect */
+    .rating-btn-label:hover .rating-pill {
+        border-color: #adb5bd;
+        background-color: #f8f9fa;
+    }
+
+    /* Color States when Checked */
+    .rating-btn-label input[value="1"]:checked + .rating-pill {
+        background-color: #dc3545;
+        border-color: #dc3545;
+        color: #ffffff;
+        box-shadow: 0 4px 10px rgba(220, 53, 69, 0.3);
+    }
+
+    .rating-btn-label input[value="2"]:checked + .rating-pill {
+        background-color: #fd7e14;
+        border-color: #fd7e14;
+        color: #ffffff;
+        box-shadow: 0 4px 10px rgba(253, 126, 20, 0.3);
+    }
+
+    .rating-btn-label input[value="3"]:checked + .rating-pill {
+        background-color: #ffc107;
+        border-color: #ffc107;
+        color: #212529;
+        box-shadow: 0 4px 10px rgba(255, 193, 7, 0.3);
+    }
+
+    .rating-btn-label input[value="4"]:checked + .rating-pill {
+        background-color: #0d6efd;
+        border-color: #0d6efd;
+        color: #ffffff;
+        box-shadow: 0 4px 10px rgba(13, 110, 253, 0.3);
+    }
+
+    .rating-btn-label input[value="5"]:checked + .rating-pill {
+        background-color: #198754;
+        border-color: #198754;
+        color: #ffffff;
+        box-shadow: 0 4px 10px rgba(25, 135, 84, 0.3);
+    }
+
+    /* Sticky Save Footer on Mobile */
+    @media (max-width: 767.98px) {
+        .sticky-save-bar {
+            position: sticky;
+            bottom: 0;
+            z-index: 1020;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(5px);
+            padding: 12px;
+            border-top: 1px solid #dee2e6;
+            margin: 0 -0.75rem;
+        }
+
+        .rating-pill {
+            padding: 0.4rem 0.25rem;
+        }
+        
+        .rating-pill .rating-text {
+            font-size: 0.65rem;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+    <!-- NAVIGATION HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <a href="{% url 'results:class_teacher_assessment' class_arm.id %}?term={{ selected_term.id }}" 
+           class="btn btn-outline-secondary btn-sm rounded-pill px-3">
+            <i class="fas fa-arrow-left me-1"></i> Back to Assessments
+        </a>
+        <span class="badge bg-light text-dark border px-3 py-2 rounded-pill fs-6">
+            <i class="fas fa-calendar-alt me-1 text-primary"></i> {{ selected_term.name }} Term
+        </span>
+    </div>
+
+    <!-- STUDENT HEADER PROFILE CARD -->
+    <div class="card student-header-card shadow-sm mb-4">
+        <div class="card-body p-3 p-md-4">
+            <div class="row align-items-center">
+                <div class="col-auto">
+                    {% if student.passport %}
+                        <img src="{{ student.passport.url }}" alt="{{ student.user.get_full_name }}" class="rounded-circle shadow-sm" style="width: 64px; height: 64px; object-fit: cover;">
+                    {% else %}
+                        <div class="rounded-circle bg-primary text-white d-flex align-items-center justify-content-center shadow-sm" style="width: 64px; height: 64px; font-size: 1.5rem; font-weight: bold;">
+                            {{ student.user.first_name|slice:":1" }}{{ student.user.last_name|slice:":1" }}
+                        </div>
+                    {% endif %}
+                </div>
+                <div class="col">
+                    <h4 class="fw-bold mb-1 text-dark">{{ student.user.get_full_name }}</h4>
+                    <div class="text-muted small d-flex flex-wrap align-items-center gap-2">
+                        <span><i class="fas fa-id-card me-1"></i>{{ student.registration_number }}</span>
+                        <span>•</span>
+                        <span><i class="fas fa-school me-1"></i>{{ class_arm }}</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN FORM -->
+    <form method="post" id="assessmentForm">
+        {% csrf_token %}
+        <input type="hidden" name="term" value="{{ selected_term.id }}">
+        <input type="hidden" name="category" value="{{ category }}">
+
+        <div class="card border-0 shadow-sm rounded-3 overflow-hidden mb-4">
+            
+            <!-- CARD HEADER WITH CATEGORY TABS -->
+            <div class="card-header bg-white border-bottom py-3 px-3 px-md-4 d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <div class="d-flex align-items-center gap-2">
+                    <div class="p-2 bg-primary-subtle text-primary rounded-3">
+                        {% if category == "affective" %}
+                            <i class="fas fa-heart fa-lg"></i>
+                        {% else %}
+                            <i class="fas fa-running fa-lg"></i>
+                        {% endif %}
+                    </div>
+                    <div>
+                        <h5 class="fw-bold mb-0 text-dark">
+                            {% if category == "affective" %}
+                                Affective Domain Assessment
+                            {% else %}
+                                Psychomotor Domain Assessment
+                            {% endif %}
+                        </h5>
+                        <small class="text-muted">Rate student behavior and practical skill traits (1 = Lowest, 5 = Highest)</small>
+                    </div>
+                </div>
+
+                <!-- CATEGORY TOGGLE PILLS -->
+                <div class="btn-group rounded-pill p-1 bg-light border" role="group">
+                    <a href="?term={{ selected_term.id }}&category=affective" 
+                       class="btn btn-sm rounded-pill fw-semibold {% if category == 'affective' %}btn-primary shadow-sm{% else %}btn-light text-muted{% endif %}">
+                       Affective
+                    </a>
+                    <a href="?term={{ selected_term.id }}&category=psychomotor" 
+                       class="btn btn-sm rounded-pill fw-semibold {% if category == 'psychomotor' %}btn-primary shadow-sm{% else %}btn-light text-muted{% endif %}">
+                       Psychomotor
+                    </a>
+                </div>
+            </div>
+
+            <!-- ASSESSMENT ITEMS LIST -->
+            <div class="card-body p-3 p-md-4">
+                <div class="list-group list-group-flush">
+                    {% for item in assessments %}
+                    <div class="list-group-item px-0 py-3 border-bottom">
+                        <div class="row align-items-center g-3">
+                            
+                            <!-- ITEM NAME -->
+                            <div class="col-md-5 col-lg-4">
+                                <label class="fw-bold text-dark mb-0 d-block">
+                                    {{ item.name }}
+                                </label>
+                                {% if item.description %}
+                                    <small class="text-muted d-block mt-1">{{ item.description }}</small>
+                                {% endif %}
+                            </div>
+
+                            <!-- RATING OPTIONS -->
+                            <div class="col-md-7 col-lg-8">
+                                <div class="rating-group">
+                                    
+                                    <!-- 1: Poor -->
+                                    <label class="rating-btn-label">
+                                        <input type="radio" name="rating_{{ item.id }}" value="1" {% if item.current_rating == 1 %}checked{% endif %}>
+                                        <div class="rating-pill">
+                                            <span class="rating-num">1</span>
+                                            <span class="rating-text">Poor</span>
+                                        </div>
+                                    </label>
+
+                                    <!-- 2: Fair -->
+                                    <label class="rating-btn-label">
+                                        <input type="radio" name="rating_{{ item.id }}" value="2" {% if item.current_rating == 2 %}checked{% endif %}>
+                                        <div class="rating-pill">
+                                            <span class="rating-num">2</span>
+                                            <span class="rating-text">Fair</span>
+                                        </div>
+                                    </label>
+
+                                    <!-- 3: Good -->
+                                    <label class="rating-btn-label">
+                                        <input type="radio" name="rating_{{ item.id }}" value="3" {% if item.current_rating == 3 %}checked{% endif %}>
+                                        <div class="rating-pill">
+                                            <span class="rating-num">3</span>
+                                            <span class="rating-text">Good</span>
+                                        </div>
+                                    </label>
+
+                                    <!-- 4: Very Good -->
+                                    <label class="rating-btn-label">
+                                        <input type="radio" name="rating_{{ item.id }}" value="4" {% if item.current_rating == 4 %}checked{% endif %}>
+                                        <div class="rating-pill">
+                                            <span class="rating-num">4</span>
+                                            <span class="rating-text">V.Good</span>
+                                        </div>
+                                    </label>
+
+                                    <!-- 5: Excellent -->
+                                    <label class="rating-btn-label">
+                                        <input type="radio" name="rating_{{ item.id }}" value="5" {% if item.current_rating == 5 %}checked{% endif %}>
+                                        <div class="rating-pill">
+                                            <span class="rating-num">5</span>
+                                            <span class="rating-text">Excel.</span>
+                                        </div>
+                                    </label>
+
+                                </div>
+                            </div>
+
+                        </div>
+                    </div>
+                    {% empty %}
+                    <div class="text-center py-5">
+                        <i class="fas fa-clipboard-list text-muted mb-3" style="font-size: 3rem;"></i>
+                        <p class="text-muted fw-semibold">No assessment criteria found for this domain.</p>
+                    </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <!-- CARD FOOTER / SAVE BUTTON -->
+            <div class="card-footer bg-light border-top p-3 text-end sticky-save-bar">
+                <button type="submit" class="btn btn-primary btn-lg rounded-pill px-4 shadow-sm w-100 w-md-auto">
+                    <i class="fas fa-save me-2"></i> Save Assessment
+                </button>
+            </div>
+
+        </div>
+    </form>
+
+</div>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container-fluid">
+  <h2>Promotion Management: {{ class_arm }} ({{ current_session }})</h2>
+  
+  <form method="post" action="">
+    {% csrf_token %}
+    
+    <!-- Bulk Control Bar -->
+    <div class="card my-3 p-3 bg-light">
+      <div class="row align-items-center">
+        <div class="col-md-6">
+          <label class="fw-bold">Bulk Action for Selected Students:</label>
+         <select name="bulk_target_class_arm" class="form-select" id="bulkTargetSelect">
+  <option value="">-- Select Target Class & Arm --</option>
+  {% regroup all_class_arms by academic_class as class_list %}
+  {% for class_group in class_list %}
+    <optgroup label="{{ class_group.grouper.name }}">
+      {% for arm in class_group.list %}
+        <option value="{{ arm.id }}">{{ arm.academic_class.name }} — {{ arm.name }}</option>
+      {% endfor %}
+    </optgroup>
+  {% endfor %}
+</select>
+        </div>
+        <div class="col-md-6 text-end">
+          <button type="submit" class="btn btn-success mt-4">Apply Promotions</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Student Table -->
+    <table class="table table-bordered table-striped">
+      <thead>
+        <tr>
+          <th><input type="checkbox" id="selectAll"></th>
+          <th>Reg No</th>
+          <th>Student Name</th>
+          <th>Annual Avg</th>
+          <th>Calculated Eligibility</th>
+          <th>Action</th>
+          <th>Individual Target Arm Override</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in student_data %}
+        <tr>
+          <td>
+            <input type="checkbox" name="selected_students" value="{{ item.student.id }}" class="student-checkbox">
+          </td>
+          <td>{{ item.student.registration_number }}</td>
+          <td>{{ item.student.full_name }}</td>
+          <td>{{ item.evaluation.overall_average }}%</td>
+          <td>
+            {% if item.evaluation.eligible %}
+              <span class="badge bg-success">ELIGIBLE FOR PROMOTION</span>
+            {% else %}
+              <span class="badge bg-danger" data-bs-toggle="tooltip" title="{{ item.evaluation.reasons|join:', ' }}">
+                NOT ELIGIBLE ({{ item.evaluation.reasons|length }} issues)
+              </span>
+            {% endif %}
+          </td>
+          <td>
+            <select name="action_{{ item.student.id }}" class="form-select form-select-sm">
+              <option value="PROMOTE" {% if item.evaluation.eligible %}selected{% endif %}>Promote</option>
+              <option value="REPEAT" {% if not item.evaluation.eligible %}selected{% endif %}>Repeat</option>
+            </select>
+          </td>
+          <td>
+            <select name="target_arm_{{ item.student.id }}" class="form-select form-select-sm">
+              <option value="">Use Bulk Target</option>
+              {% for arm in all_class_arms %}
+                <option value="{{ arm.id }}">{{ arm.academic_class.name }} {{ arm.name }}</option>
+              {% endfor %}
+            </select>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </form>
+</div>
+
+<script>
+  document.getElementById('selectAll').addEventListener('change', function() {
+    let checkboxes = document.querySelectorAll('.student-checkbox');
+    for (let checkbox of checkboxes) {
+      checkbox.checked = this.checked;
+    }
+  });
+</script>
+{% endblock %}

@@ -1,0 +1,390 @@
+{% extends "base.html" %} {% block extra_css %}
+<!-- Flatpickr CSS -->
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"
+/>
+<style>
+  .attendance-radio input[type="radio"]:checked + label.btn-outline-success {
+    background-color: #198754;
+    color: #fff;
+  }
+  .attendance-radio input[type="radio"]:checked + label.btn-outline-danger {
+    background-color: #dc3545;
+    color: #fff;
+  }
+  .attendance-radio input[type="radio"]:checked + label.btn-outline-warning {
+    background-color: #ffc107;
+    color: #000;
+  }
+  .attendance-radio input[type="radio"]:checked + label.btn-outline-info {
+    background-color: #0dcaf0;
+    color: #000;
+  }
+</style>
+{% endblock %} {% block content %}
+<div class="container-fluid py-4">
+  <!-- Header Card -->
+  <div class="card shadow-sm mb-4">
+    <div
+      class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3"
+    >
+      <div>
+        <h3 class="h4 mb-1">
+          {{ class_arm.academic_class.name }} ({{ class_arm.name }}) -
+          Attendance Register
+        </h3>
+         <span class="badge bg-primary fs-6 me-2"
+            >{{ academic_session.name }}</span
+          >
+          <span class="badge bg-info fs-6"
+            >{{ selected_term.get_name_display }}</span
+          >
+          <small class="text-muted ms-2">
+            ({{ selected_term.start_date|date:"M d, Y" }} – {{ selected_term.end_date|date:"M d, Y" }})
+          </small>
+      </div>
+
+      <!-- Active Session & Term Info Badge -->
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <div>
+         
+        </div>
+
+        <!-- Datepicker Input -->
+        <div>
+          <span class="badge bg-primary fs-6 me-2"
+            >Select Date</span
+          >
+
+
+          <input
+            type="text"
+            id="attendance_date"
+            name="date"
+            class="form-control"
+            value="{{ attendance_date|date:'Y-m-d' }}"
+            readonly
+          />
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="mb-3">
+    {% if is_admin %}
+    <a
+      href="{% url 'attendance:history' %}"
+      class="btn btn-outline-secondary btn-sm"
+    >
+      <i class="fas fa-arrow-left me-1"></i> Back to Attendance History
+    </a>
+    {% else %}
+    <a
+      href="{% url 'staff:teacher_dashboard' %}"
+      class="btn btn-outline-secondary btn-sm"
+    >
+      <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
+    </a>
+    {% endif %}
+  </div>
+
+  {% if not is_school_day %}
+  <div class="alert alert-warning d-flex align-items-center" role="alert">
+    <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
+    <div>
+      <strong>Non-School Day:</strong> Attendance cannot be submitted for
+      weekends or scheduled holidays. {% if calendar_event %} (Reason:
+      <em>{{ calendar_event.name }}</em>) {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Register Form -->
+  <form method="post" id="attendance-form">
+    {% csrf_token %}
+    <div class="card shadow-sm">
+      <div
+        class="card-header bg-light d-flex justify-content-between align-items-center py-3"
+      >
+        <h5 class="card-title mb-0 fs-6 fw-bold">Student Roster</h5>
+        {% if is_school_day %}
+        <div class="btn-group btn-group-sm" role="group">
+          <button
+            type="button"
+            class="btn btn-outline-success"
+            onclick="markAll('present')"
+          >
+            Mark All Present
+          </button>
+          <button
+            type="button"
+            class="btn btn-outline-danger"
+            onclick="markAll('absent')"
+          >
+            Mark All Absent
+          </button>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 5%">#</th>
+              <th style="width: 15%">Reg Number</th>
+              <th style="width: 25%">Student Name</th>
+              <th style="width: 35%">Status</th>
+              <th style="width: 20%">Remark</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in rows %}
+            <tr>
+              <td>{{ forloop.counter }}</td>
+              <td><code>{{ row.student.registration_number }}</code></td>
+              <td class="fw-semibold">
+                {{ row.student.user.get_full_name|default:row.student.registration_number }}
+              </td>
+              <td>
+                <div
+                  class="btn-group btn-group-sm attendance-radio w-100"
+                  role="group"
+                >
+                  <input
+                    type="radio"
+                    class="btn-check radio-present"
+                    name="status_{{ row.student.pk }}"
+                    id="present_{{ row.student.pk }}"
+                    value="present"
+                    {%
+                    if
+                    row.status=""
+                    ="present"
+                    %}checked{%
+                    endif
+                    %}
+                    {%
+                    if
+                    not
+                    is_school_day
+                    %}disabled{%
+                    endif
+                    %}
+                  />
+                  <label
+                    class="btn btn-outline-success"
+                    for="present_{{ row.student.pk }}"
+                    >Present</label
+                  >
+
+                  <input
+                    type="radio"
+                    class="btn-check radio-absent"
+                    name="status_{{ row.student.pk }}"
+                    id="absent_{{ row.student.pk }}"
+                    value="absent"
+                    {%
+                    if
+                    row.status=""
+                    ="absent"
+                    %}checked{%
+                    endif
+                    %}
+                    {%
+                    if
+                    not
+                    is_school_day
+                    %}disabled{%
+                    endif
+                    %}
+                  />
+                  <label
+                    class="btn btn-outline-danger"
+                    for="absent_{{ row.student.pk }}"
+                    >Absent</label
+                  >
+
+                  <input
+                    type="radio"
+                    class="btn-check radio-late"
+                    name="status_{{ row.student.pk }}"
+                    id="late_{{ row.student.pk }}"
+                    value="late"
+                    {%
+                    if
+                    row.status=""
+                    ="late"
+                    %}checked{%
+                    endif
+                    %}
+                    {%
+                    if
+                    not
+                    is_school_day
+                    %}disabled{%
+                    endif
+                    %}
+                  />
+                  <label
+                    class="btn btn-outline-warning"
+                    for="late_{{ row.student.pk }}"
+                    >Late</label
+                  >
+
+                  <input
+                    type="radio"
+                    class="btn-check radio-excused"
+                    name="status_{{ row.student.pk }}"
+                    id="excused_{{ row.student.pk }}"
+                    value="excused"
+                    {%
+                    if
+                    row.status=""
+                    ="excused"
+                    %}checked{%
+                    endif
+                    %}
+                    {%
+                    if
+                    not
+                    is_school_day
+                    %}disabled{%
+                    endif
+                    %}
+                  />
+                  <label
+                    class="btn btn-outline-info"
+                    for="excused_{{ row.student.pk }}"
+                    >Excused</label
+                  >
+                </div>
+              </td>
+              <td>
+                <input
+                  type="text"
+                  class="form-control form-control-sm"
+                  name="remark_{{ row.student.pk }}"
+                  value="{{ row.remark }}"
+                  placeholder="Optional note..."
+                  {%
+                  if
+                  not
+                  is_school_day
+                  %}readonly{%
+                  endif
+                  %}
+                />
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="5" class="text-center py-4 text-muted">
+                No active students found in this class.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% if is_school_day and rows %}
+      <div class="card-footer bg-white py-3 text-end">
+        <button type="submit" class="btn btn-primary px-4">
+          <i class="bi bi-check-circle me-1"></i> Save Attendance
+        </button>
+      </div>
+      {% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %} {% block extra_js %}
+<!-- Flatpickr JS -->
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+
+<!-- Include Flatpickr CSS in extra_css or head -->
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"
+/>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const dateInput = document.getElementById("attendance_date");
+    if (!dateInput) return;
+
+    // Safely parse disabled dates with a fallback empty array
+    let disabledDates = [];
+    try {
+      disabledDates = JSON.parse("{{ disabled_dates_json|escapejs }}") || [];
+    } catch (e) {
+      console.error("Error parsing disabled_dates_json:", e);
+    }
+
+    flatpickr(dateInput, {
+      dateFormat: "Y-m-d",
+      allowInput: true,
+      clickOpens: true,
+      disable: [
+        function (date) {
+          // Disable Weekends: Sunday (0) & Saturday (6)
+          const isWeekend = date.getDay() === 0 || date.getDay() === 6;
+
+          // Disable Non-School Days passed from Django
+          const formattedDate =
+            date.getFullYear() +
+            "-" +
+            String(date.getMonth() + 1).padStart(2, "0") +
+            "-" +
+            String(date.getDate()).padStart(2, "0");
+
+          const isCalendarDisabled = disabledDates.includes(formattedDate);
+
+          return isWeekend || isCalendarDisabled;
+        },
+      ],
+      onChange: function (selectedDates, dateStr) {
+        if (dateStr) {
+          dateInput.form.submit();
+        }
+      },
+    });
+  });
+
+  function markAll(status) {
+    document.querySelectorAll(`.radio-${status}`).forEach((radio) => {
+      radio.checked = true;
+    });
+  }
+</script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const disabledHolidays = JSON.parse("{{ disabled_dates_json|safe }}");
+    const minTermDate = "{{ term_start_str }}";
+    const maxTermDate = "{{ term_end_str }}";
+
+    flatpickr("#attendance_date", {
+      dateFormat: "Y-m-d",
+      defaultDate: "{{ attendance_date|date:'Y-m-d' }}",
+      minDate: minTermDate,
+      maxDate: maxTermDate,
+      disable: [
+        // Disable calendar holidays
+        function (date) {
+          const formattedDate = flatpickr.formatDate(date, "Y-m-d");
+          return disabledHolidays.includes(formattedDate);
+        },
+        // Disable weekends (Saturday = 6, Sunday = 0)
+        function (date) {
+          return date.getDay() === 0 || date.getDay() === 6;
+        },
+      ],
+      onChange: function (selectedDates, dateStr, instance) {
+        if (dateStr) {
+          window.location.href = `?date=${dateStr}`;
+        }
+      },
+    });
+  });
+</script>
+{% endblock %}

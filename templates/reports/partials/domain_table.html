@@ -1,0 +1,20 @@
+<table border="1" cellpadding="3" cellspacing="0" width="100%" class="domain-table">
+  <thead>
+    <tr>
+      <th align="left">{{ title }}</th>
+      {% for v in rating_scale %}<th width="9%">{{ v }}</th>{% endfor %}
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in ratings %}
+    <tr>
+      <td>{{ item.name }}</td>
+      {% for v in rating_scale %}
+        <td align="center">{% if item.rating == v %}<b>X</b>{% endif %}</td>
+      {% endfor %}
+    </tr>
+    {% empty %}
+    <tr><td colspan="6" align="center">No ratings recorded</td></tr>
+    {% endfor %}
+  </tbody>
+</table>

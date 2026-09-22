@@ -1,0 +1,98 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="dash-title mb-1">Academinc Term Form</h3>
+
+    
+  </div>
+
+  <div>
+    <a href="{% url 'dashboard' %}" class="btn btn-sm btn-outline-secondary">
+      <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
+    </a>
+
+    <a href="{% url 'academics:term_list' %}" class="btn btn-primary">
+      Terms List
+    </a>
+  </div>
+</div>
+<div class="card">
+
+  <form method="post">
+    {% csrf_token %}
+    <div class="card-body">
+      <div class="row">
+        {% for field in form %}
+        <div class="col-md-6 mb-3">
+          <label class="form-label"> {{ field.label }} </label>
+          {{ field }} {% if field.errors %}
+          <div class="text-danger small">{{ field.errors }}</div>
+          {% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    <div class="card-footer">
+      <button class="btn btn-primary">Save</button>
+      <a href="{% url 'academics:term_list' %}" class="btn btn-secondary">
+        Cancel
+      </a>
+    </div>
+  </form>
+</div>
+
+<link
+  rel="stylesheet"
+  href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"
+/>
+<style>
+  .flatpickr-day.selected,
+  .flatpickr-day.selected:hover {
+    background: #5b7a94;
+    border-color: #5b7a94;
+  }
+  .flatpickr-day.today {
+    border-color: #5b7a94;
+  }
+  .flatpickr-months .flatpickr-month,
+  .flatpickr-current-month .flatpickr-monthDropdown-months,
+  .flatpickr-weekdays {
+    background: #5b7a94;
+  }
+  span.flatpickr-weekday {
+    background: #5b7a94;
+  }
+  .flatpickr-current-month input.cur-year {
+    color: #fff;
+  }
+</style>
+
+<script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    var startInput = document.querySelector("#id_start_date");
+    var endInput = document.querySelector("#id_end_date");
+
+    var endPicker = endInput
+      ? flatpickr(endInput, { dateFormat: "Y-m-d", allowInput: true })
+      : null;
+    var startPicker = startInput
+      ? flatpickr(startInput, {
+          dateFormat: "Y-m-d",
+          allowInput: true,
+          onChange: function (selectedDates) {
+            if (endPicker && selectedDates[0]) {
+              endPicker.set("minDate", selectedDates[0]);
+            }
+          },
+        })
+      : null;
+
+    flatpickr(".datepicker:not(#id_start_date):not(#id_end_date)", {
+      dateFormat: "Y-m-d",
+      allowInput: true,
+    });
+  });
+</script>
+{% endblock %}

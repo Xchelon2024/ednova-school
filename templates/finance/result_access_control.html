@@ -1,0 +1,75 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="container py-4">
+  <div class="mb-4">
+    <h3 class="mb-1">Result Access Control</h3>
+
+    <div class="text-muted">
+      {{ student.full_name }} — {{ student.registration_number }}
+    </div>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <div class="mb-4">
+        <div class="small text-muted mb-1">Current Status</div>
+
+        {% if control.blocked %}
+
+        <span class="badge bg-danger"> Result Access Blocked </span>
+
+        {% else %}
+
+        <span class="badge bg-success"> Result Access Allowed </span>
+
+        {% endif %}
+      </div>
+
+      {% if control.reason %}
+
+      <div class="alert alert-warning">
+        <strong>Reason:</strong>
+        {{ control.reason }}
+      </div>
+
+      {% endif %} {% if control.blocked %}
+
+      <form method="post">
+        {% csrf_token %}
+
+        <input type="hidden" name="action" value="allow" />
+
+        <button type="submit" class="btn btn-success">
+          Allow Result Access
+        </button>
+      </form>
+
+      {% else %}
+
+      <form method="post">
+        {% csrf_token %}
+
+        <input type="hidden" name="action" value="block" />
+
+        <div class="mb-3">
+          <label class="form-label"> Reason </label>
+
+          <input
+            type="text"
+            name="reason"
+            class="form-control"
+            placeholder="e.g. Outstanding school fees"
+          />
+        </div>
+
+        <button type="submit" class="btn btn-danger">
+          Block Result Access
+        </button>
+      </form>
+
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% endblock %}

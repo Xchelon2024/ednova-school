@@ -1,0 +1,321 @@
+{% extends "base.html" %} {% load static %} {% block content %}
+
+<div class="container-fluid">
+  <!-- Header -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <a href="{% url 'staff:list' %}" class="text-decoration-none">
+      <i class="fas fa-arrow-left"></i>
+      Back to Staff
+    </a>
+
+    <div>
+      <a href="{% url 'staff:update' pk=staff.pk %}" class="btn btn-primary btn-sm">
+        <i class="fas fa-edit"></i>
+        Edit Staff
+      </a>
+
+    
+
+      <a
+        href="{% url 'staff:assign_subjects' pk=staff.pk %}"
+        class="btn btn-success btn-sm"
+      >
+        <i class="fas fa-book"></i>
+        Assign Subjects
+      </a>
+    </div>
+  </div>
+
+  <div class="row">
+    <!-- LEFT PROFILE -->
+
+    <div class="col-lg-3">
+      <div class="card shadow">
+        <div class="card-body text-center">
+          {% if staff.passport %}
+          <img
+            src="{{ staff.passport.url }}"
+            class="rounded-circle img-fluid mb-3"
+            style="width: 170px; height: 170px; object-fit: cover"
+          />
+          {% else %}
+          <img
+            src="{% static 'assets/img/profile.jpg' %}"
+            class="rounded-circle img-fluid mb-3"
+            style="width: 170px; height: 170px; object-fit: cover"
+        
+          {% endif %}
+
+          <h4>{{ staff.user.get_full_name }}</h4>
+
+          <p class="text-muted">{{ staff.staff_id }}</p>
+
+          <span class="badge bg-primary"> {{ staff.designation }} </span>
+
+          <br /><br />
+
+          <table class="table table-sm">
+            <tr>
+              <th>Department</th>
+              <td>{{ staff.department }}</td>
+            </tr>
+
+            <tr>
+              <th>Role</th>
+              <td>{{ staff.user.get_role_display }}</td>
+            </tr>
+
+            <tr>
+              <th>Status</th>
+              <td>
+                {% if staff.active %}
+                <span class="badge bg-success">Active</span>
+                {% else %}
+                <span class="badge bg-danger">Inactive</span>
+                {% endif %}
+              </td>
+            </tr>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT -->
+
+    <div class="col-lg-9">
+      <ul class="nav nav-tabs mb-4">
+        <li class="nav-item">
+          <button
+            class="nav-link active"
+            data-bs-toggle="tab"
+            data-bs-target="#personal"
+          >
+            Personal Information
+          </button>
+        </li>
+
+        <li class="nav-item">
+          <button
+            class="nav-link"
+            data-bs-toggle="tab"
+            data-bs-target="#employment"
+          >
+            Employment Information
+          </button>
+        </li>
+
+        <li class="nav-item">
+          <button
+            class="nav-link"
+            data-bs-toggle="tab"
+            data-bs-target="#teaching"
+          >
+            Teaching Information
+          </button>
+        </li>
+      </ul>
+
+      <div class="tab-content">
+        <!-- PERSONAL -->
+
+        <div class="tab-pane fade show active" id="personal">
+          <div class="card shadow mb-3">
+            <div class="card-header d-flex justify-content-between">
+              <strong>Basic Information</strong>
+
+              <a href="{% url 'staff:update' pk=staff.pk %}">
+                <i class="fas fa-edit"></i>
+              </a>
+            </div>
+
+            <div class="card-body">
+              <div class="row">
+                <div class="col-md-4">
+                  <small class="text-muted">First Name</small>
+                  <h6>{{ staff.user.first_name }}</h6>
+                </div>
+
+                <div class="col-md-4">
+                  <small class="text-muted">Last Name</small>
+                  <h6>{{ staff.user.last_name }}</h6>
+                </div>
+
+                <div class="col-md-4">
+                  <small class="text-muted">Gender</small>
+                  <h6>{{ staff.gender }}</h6>
+                </div>
+
+                <div class="col-md-4 mt-4">
+                  <small class="text-muted">Email</small>
+                  <h6>{{ staff.user.email }}</h6>
+                </div>
+
+                <div class="col-md-4 mt-4">
+                  <small class="text-muted">Phone</small>
+                  <h6>{{ staff.phone }}</h6>
+                </div>
+
+                <div class="col-12 mt-4">
+                  <small class="text-muted">Address</small>
+                  <h6>{{ staff.address }}</h6>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- EMPLOYMENT -->
+
+        <div class="tab-pane fade" id="employment">
+          <div class="card shadow">
+            <div class="card-header">
+              <strong>Employment Details</strong>
+            </div>
+
+            <div class="card-body">
+              <div class="row">
+                <div class="col-md-4">
+                  <small>Staff ID</small>
+                  <h6>{{ staff.staff_id }}</h6>
+                </div>
+
+                <div class="col-md-4">
+                  <small>Employment Date</small>
+                  <h6>{{ staff.employment_date }}</h6>
+                </div>
+
+                <div class="col-md-4">
+                  <small>Department</small>
+                  <h6>{{ staff.department }}</h6>
+                </div>
+
+                <div class="col-md-4 mt-4">
+                  <small>Designation</small>
+                  <h6>{{ staff.designation }}</h6>
+                </div>
+
+                <div class="col-md-4 mt-4">
+                  <small>Qualification</small>
+                  <h6>{{ staff.qualification }}</h6>
+                </div>
+
+                <div class="col-md-4 mt-4">
+                  <small>Role</small>
+                  <h6>{{ staff.user.get_role_display }}</h6>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TEACHING -->
+         <!-- TEACHING -->
+
+<div class="tab-pane fade" id="teaching">
+  <div class="card shadow">
+    <div class="card-header d-flex justify-content-between align-items-center">
+      <strong>Assigned Subjects</strong>
+
+      <a
+        href="{% url 'staff:assign_subjects' pk=staff.pk %}"
+        class="btn btn-success btn-sm"
+      >
+        <i class="fas fa-book"></i>
+        Manage Subjects
+      </a>
+    </div>
+
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-bordered table-hover">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Class</th>
+              <th>Arm</th>
+              <th>Subject</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {% for item in staff.subject_assignments.all %}
+
+            <tr>
+              <td>{{ forloop.counter }}</td>
+
+              <td>{{ item.academic_class }}</td>
+
+              <td>{{ item.class_arm }}</td>
+
+              <td>{{ item.subject }}</td>
+            </tr>
+
+            {% empty %}
+
+            <tr>
+              <td colspan="4" class="text-center py-4">
+                <i class="fas fa-book-open text-muted"></i>
+                <br />
+                No Subject Assigned
+              </td>
+            </tr>
+
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+        <div class="tab-pane fade" id="teaching">
+          <div class="card shadow">
+            <div class="card-header">
+              <strong>Assigned Subjects</strong>
+            </div>
+
+            <div class="card-body">
+              <table class="table table-bordered table-hover">
+                <thead>
+                  <tr>
+                    <th>#</th>
+
+                    <th>Class</th>
+
+                    <th>Arm</th>
+
+                    <th>Subject</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {% for item in staff.subject_assignments.all %}
+
+                  <tr>
+                    <td>{{ forloop.counter }}</td>
+
+                    <td>{{ item.academic_class }}</td>
+
+                    <td>{{ item.class_arm }}</td>
+
+                    <td>{{ item.subject }}</td>
+                  </tr>
+
+                  {% empty %}
+
+                  <tr>
+                    <td colspan="4" class="text-center">No Subject Assigned</td>
+                  </tr>
+
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

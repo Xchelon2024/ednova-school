@@ -1,0 +1,758 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <!-- =====================================================
+         STUDENT HEADER
+    ====================================================== -->
+
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body">
+            <div class="row align-items-center">
+
+                <div class="col-auto">
+                    {% if student.passport %}
+                        <img
+                            src="{{ student.passport.url }}"
+                            alt="{{ student.full_name }}"
+                            class="rounded-circle"
+                            style="width:80px;height:80px;object-fit:cover;"
+                        >
+                    {% else %}
+                        <div
+                            class="rounded-circle bg-light d-flex align-items-center justify-content-center"
+                            style="width:80px;height:80px;"
+                        >
+                            <i class="fas fa-user fa-2x text-muted"></i>
+                        </div>
+                    {% endif %}
+                </div>
+
+                <div class="col">
+                    <h3 class="mb-1">
+                        Welcome, {{ student.full_name }}
+                    </h3>
+
+                    <div class="text-muted">
+                        {{ student.registration_number }}
+                    </div>
+
+                    <div class="mt-1">
+                        <span class="badge bg-light text-dark">
+                            {{ student.academic_class }}
+                        </span>
+
+                        <span class="badge bg-light text-dark">
+                            {{ student.class_arm }}
+                        </span>
+
+                        {% if current_term %}
+                            <span class="badge bg-light text-dark">
+                                {{ current_term.name }} Term
+                            </span>
+                        {% endif %}
+                    </div>
+                </div>
+
+                <div class="col-md-auto text-md-end mt-3 mt-md-0">
+                    <div class="small text-muted">
+                        Academic Session
+                    </div>
+                    <strong>
+                        {{ academic_session }}
+                    </strong>
+                    <a class="dropdown-item" href="{% url 'accounts:change_password' %}">
+  <i class="fas fa-key me-2"></i> Change Password
+</a>
+
+                    
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+
+    <!-- =====================================================
+         SUMMARY CARDS
+    ====================================================== -->
+
+    <div class="row g-3 mb-4">
+
+        <!-- Subjects -->
+        <div class="col-md-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="small text-muted mb-2">
+                        Registered Subjects
+                    </div>
+
+                    <h2 class="mb-1">
+                        {{ subject_count }}
+                    </h2>
+
+                    <div class="small text-muted">
+                        Current academic programme
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- Average -->
+        <div class="col-md-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="small text-muted mb-2">
+                        Current Average
+                    </div>
+
+                    <h2 class="mb-1">
+                        {{ overall_average|floatformat:1 }}%
+                    </h2>
+
+                    <div class="small text-muted">
+                        Published results
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- Total Paid -->
+        <div class="col-md-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="small text-muted mb-2">
+                        Amount Paid
+                    </div>
+
+                    <h2 class="mb-1">
+                        ₦{{ total_paid|floatformat:2 }}
+                    </h2>
+
+                    <div class="small text-muted">
+                        Current term
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        <!-- Outstanding -->
+        <div class="col-md-6 col-xl-3">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="small text-muted mb-2">
+                        Outstanding Balance
+                    </div>
+
+                    <h2 class="mb-1">
+                        ₦{{ outstanding|floatformat:2 }}
+                    </h2>
+
+                    <div class="small text-muted">
+                        Current term
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+
+    <div class="row g-4">
+
+        <!-- =================================================
+             CURRENT TERM RESULTS
+        ================================================== -->
+
+        <div class="col-lg-8">
+
+            <div class="card border-0 shadow-sm">
+
+                <div class="card-header bg-white border-0 py-3">
+                    <div class="d-flex justify-content-between align-items-center">
+
+                        <div>
+                            <h5 class="mb-1">
+                                Current Term Results
+                            </h5>
+
+                            <div class="small text-muted">
+                                Published subject performance
+                            </div>
+                        </div>
+
+                      
+
+                        <a
+    href="{% url 'students:results' %}"
+    class="btn btn-outline-primary w-100"
+>
+    <i class="fas fa-chart-line me-1"></i>
+    My Results
+</a>
+
+                    </div>
+                </div>
+
+
+                <div class="table-responsive">
+
+
+                    {% if result_access_allowed %}
+
+    <!-- RESULT TABLE -->
+
+     <table class="table table-hover align-middle mb-0">
+
+                        <thead class="table-light">
+                            <tr>
+                                <th>Subject</th>
+                                <th class="text-center">Total</th>
+                                <th class="text-center">Grade</th>
+                            </tr>
+                        </thead>
+
+                        <tbody>
+
+                            {% for result in result_summaries %}
+
+                                <tr>
+
+                                    <td>
+                                        {{ result.subject }}
+                                    </td>
+
+                                    <td class="text-center">
+                                        {{ result.total|floatformat:1 }}
+                                    </td>
+
+                                    <td class="text-center">
+                                        <span class="badge bg-light text-dark">
+                                            {{ result.grade }}
+                                        </span>
+                                    </td>
+
+                                </tr>
+
+                            {% empty %}
+
+                                <tr>
+                                    <td
+                                        colspan="3"
+                                        class="text-center text-muted py-4"
+                                    >
+                                        No published results available yet.
+                                    </td>
+                                </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+{% else %}
+
+    <div class="alert alert-warning">
+        Result access is currently restricted.
+        Please contact the school accounts office.
+    </div>
+
+{% endif %}
+
+                   
+
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <!-- =================================================
+             FINANCE SUMMARY
+        ================================================== -->
+
+        <div class="col-lg-4">
+
+            <div class="card border-0 shadow-sm h-100">
+
+                <div class="card-header bg-white border-0 py-3">
+
+                    <h5 class="mb-1">
+                        Fee Summary
+                    </h5>
+
+                    <div class="small text-muted">
+                        Current term
+                    </div>
+
+                </div>
+
+
+                <div class="card-body">
+
+                    <div class="d-flex justify-content-between mb-3">
+                        <span class="text-muted">
+                            Total Billed
+                        </span>
+
+                        <strong>
+                            ₦{{ total_billed|floatformat:2 }}
+                        </strong>
+                    </div>
+
+
+                    <div class="d-flex justify-content-between mb-3">
+                        <span class="text-muted">
+                            Amount Paid
+                        </span>
+
+                        <strong>
+                            ₦{{ total_paid|floatformat:2 }}
+                        </strong>
+                    </div>
+
+
+                    <div class="d-flex justify-content-between border-top pt-3 mb-4">
+                        <span>
+                            Outstanding
+                        </span>
+
+                        <strong>
+                            ₦{{ outstanding|floatformat:2 }}
+                        </strong>
+                    </div>
+
+
+                    {% if latest_invoice %}
+
+                    <a
+    href="{% url 'finance:invoice_detail' latest_invoice.id %}?from=student"
+    class="btn btn-outline-primary w-100 mb-2"
+>
+    View Latest Invoice
+</a>
+
+                    {% endif %}
+
+
+                    {% if latest_payment %}
+
+                        <a
+                            href="{% url 'finance:receipt_detail' latest_payment.receipt.id %}?from=student"
+                            class="btn btn-outline-secondary w-100"
+                        >
+                            View Latest Receipt
+                        </a>
+
+                    {% endif %}
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+<!-- =====================================================
+     ATTENDANCE
+====================================================== -->
+
+<div class="row g-4 mt-1">
+
+    <div class="col-lg-8">
+
+        <div class="card border-0 shadow-sm h-100">
+
+            <div class="card-header bg-white border-0 py-3">
+
+                <div class="d-flex justify-content-between align-items-center">
+
+                    <div>
+                        <h5 class="mb-1">
+                            Attendance
+                        </h5>
+
+                        <div class="small text-muted">
+                            Current term attendance record
+                        </div>
+                    </div>
+
+                    <div class="text-end">
+
+                        <div class="small text-muted">
+                            Attendance Rate
+                        </div>
+
+                        <h4 class="mb-0 fw-bold">
+                            {{ attendance_percentage|floatformat:1 }}%
+                        </h4>
+
+                    </div>
+
+                </div>
+
+            </div>
+
+
+            <div class="card-body">
+
+                <div class="row g-3">
+
+                    <!-- Present -->
+
+                    <div class="col-6 col-md-3">
+
+                        <div class="border rounded p-3 text-center h-100">
+
+                            <div class="text-success mb-2">
+                                <i class="fas fa-check-circle fa-2x"></i>
+                            </div>
+
+                            <div class="small text-muted">
+                                Present
+                            </div>
+
+                            <h4 class="mb-0 mt-1">
+                                {{ attendance_present }}
+                            </h4>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- Absent -->
+
+                    <div class="col-6 col-md-3">
+
+                        <div class="border rounded p-3 text-center h-100">
+
+                            <div class="text-danger mb-2">
+                                <i class="fas fa-times-circle fa-2x"></i>
+                            </div>
+
+                            <div class="small text-muted">
+                                Absent
+                            </div>
+
+                            <h4 class="mb-0 mt-1">
+                                {{ attendance_absent }}
+                            </h4>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- Late -->
+
+                    <div class="col-6 col-md-3">
+
+                        <div class="border rounded p-3 text-center h-100">
+
+                            <div class="text-warning mb-2">
+                                <i class="fas fa-clock fa-2x"></i>
+                            </div>
+
+                            <div class="small text-muted">
+                                Late
+                            </div>
+
+                            <h4 class="mb-0 mt-1">
+                                {{ attendance_late }}
+                            </h4>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- Excused -->
+
+                    <div class="col-6 col-md-3">
+
+                        <div class="border rounded p-3 text-center h-100">
+
+                            <div class="text-info mb-2">
+                                <i class="fas fa-info-circle fa-2x"></i>
+                            </div>
+
+                            <div class="small text-muted">
+                                Excused
+                            </div>
+
+                            <h4 class="mb-0 mt-1">
+                                {{ attendance_excused }}
+                            </h4>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <!-- Attendance Progress -->
+
+                <div class="mt-4">
+
+                    <div class="d-flex justify-content-between mb-2">
+
+                        <span class="small text-muted">
+                            Overall attendance
+                        </span>
+
+                        <span class="small fw-semibold">
+                            {{ attendance_percentage|floatformat:1 }}%
+                        </span>
+
+                    </div>
+
+                    <div
+                        class="progress"
+                        style="height: 8px;"
+                    >
+
+                        <div
+                            class="progress-bar bg-success"
+                            role="progressbar"
+                            style="width: {{ attendance_percentage }}%;"
+                            aria-valuenow="{{ attendance_percentage }}"
+                            aria-valuemin="0"
+                            aria-valuemax="100"
+                        ></div>
+
+                    </div>
+
+                </div>
+
+
+                {% if attendance_total == 0 %}
+
+                    <div class="text-center text-muted mt-4">
+
+                        <i class="fas fa-calendar-check fa-2x mb-2"></i>
+
+                        <div>
+                            No attendance records available yet.
+                        </div>
+
+                    </div>
+
+                {% endif %}
+
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <!-- Attendance Overview -->
+
+    <div class="col-lg-4">
+
+        <div class="card border-0 shadow-sm h-100">
+
+            <div class="card-header bg-white border-0 py-3">
+
+                <h5 class="mb-1">
+                    Attendance Overview
+                </h5>
+
+                <div class="small text-muted">
+                    This term
+                </div>
+
+            </div>
+
+            <div class="card-body d-flex flex-column justify-content-center">
+
+                <div class="text-center">
+
+                    <div class="mb-3">
+
+                        <i class="fas fa-calendar-check fa-3x text-primary"></i>
+
+                    </div>
+
+                    <h2 class="fw-bold mb-1">
+                        {{ attendance_total }}
+                    </h2>
+
+                    <p class="text-muted mb-4">
+                        Attendance records
+                    </p>
+
+                    <div class="small text-muted">
+                        Present + Late
+                    </div>
+
+                    <h5 class="fw-bold">
+                        {% widthratio attendance_present|add:attendance_late attendance_total 100 %}%
+                    </h5>
+
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+    <!-- =====================================================
+         SUBJECTS
+    ====================================================== -->
+
+    <div class="card border-0 shadow-sm mt-4">
+
+        <div class="card-header bg-white border-0 py-3">
+
+            <div class="d-flex justify-content-between align-items-center">
+
+                <div>
+                    <h5 class="mb-1">
+                        My Subjects
+                    </h5>
+
+                    <div class="small text-muted">
+                        Subjects currently registered for your class
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+
+
+        <div class="card-body">
+
+            {% if subjects %}
+
+                <div class="row g-2">
+
+                    {% for student_subject in subjects %}
+
+                        <div class="col-md-6 col-lg-4 col-xl-3">
+
+                            <div class="border rounded p-3 h-100">
+
+                                <div class="fw-semibold">
+                                    {{ student_subject.class_subject.subject }}
+                                </div>
+
+                            </div>
+
+                        </div>
+
+                    {% endfor %}
+
+                </div>
+
+            {% else %}
+
+                <div class="text-muted">
+                    No subjects have been registered yet.
+                </div>
+
+            {% endif %}
+
+        </div>
+
+    </div>
+
+    <!-- =====================================================
+     ANNOUNCEMENTS
+====================================================== -->
+
+<div class="card border-0 shadow-sm mt-4">
+
+    <div class="card-header bg-white border-0 py-3">
+
+        <div class="d-flex justify-content-between align-items-center">
+
+            <div>
+                <h5 class="mb-1">
+                    <i class="fas fa-bullhorn me-2 text-primary"></i>
+                    Announcements
+                </h5>
+
+                <div class="small text-muted">
+                    Latest school announcements
+                </div>
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="card-body">
+
+        {% if announcements %}
+
+            <div class="list-group list-group-flush">
+
+                {% for announcement in announcements %}
+
+                    <div class="list-group-item px-0">
+
+                        <div class="d-flex justify-content-between align-items-start">
+
+                            <div>
+
+                                <h6 class="mb-1 fw-semibold">
+                                    {{ announcement.title }}
+                                </h6>
+
+                                <p class="text-muted mb-1">
+                                    {{ announcement.message }}
+                                </p>
+
+                                <small class="text-muted">
+                                    <i class="far fa-calendar-alt me-1"></i>
+                                    {{ announcement.publish_date|date:"d M Y" }}
+                                </small>
+
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                {% endfor %}
+
+            </div>
+
+        {% else %}
+
+            <div class="text-center text-muted py-4">
+
+                <i class="fas fa-bullhorn fa-2x mb-2"></i>
+
+                <p class="mb-0">
+                    No announcements at the moment.
+                </p>
+
+            </div>
+
+        {% endif %}
+
+    </div>
+
+</div>
+
+
+
+</div>
+
+{% endblock %}

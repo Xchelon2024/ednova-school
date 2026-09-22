@@ -1,0 +1,315 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex align-items-center gap-1 flex-nowrap">
+
+        <div>
+            <h3 class="fw-bold mb-1">
+                Take Attendance
+            </h3>
+
+            <div class="text-muted">
+                {{ class_arm }} · {{ today|date:"d M Y" }}
+            </div>
+        </div>
+
+        <a
+            href="{% url 'staff:teacher_dashboard' %}"
+            class="btn btn-outline-secondary"
+        >
+            ← Dashboard
+        </a>
+
+    </div>
+
+    <form method="get" class="mb-4">
+    <div class="row align-items-end">
+
+        <div class="col-md-4">
+
+            <label class="form-label">
+                Attendance Date
+            </label>
+
+            <input
+                type="date"
+                name="date"
+                value="{{ selected_date|date:'Y-m-d' }}"
+                class="form-control"
+                onchange="this.form.submit()"
+            >
+
+        </div>
+
+    </div>
+</form>
+
+
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-header bg-white py-3">
+
+            <strong>
+                {{ class_arm }} — {{ current_term.name }} Term
+            </strong>
+
+        </div>
+
+
+        <div class="card-body">
+
+            <form method="post">
+
+                {% csrf_token %}
+                <input
+    type="hidden"
+    name="attendance_date"
+    value="{{ selected_date|date:'Y-m-d' }}"
+>
+
+                <div class="table-responsive">
+
+                    <table class="table table-hover align-middle">
+
+                        <thead class="table-light">
+
+                            <tr>
+                                <th>#</th>
+                                <th>Student</th>
+                                <th>Admission No.</th>
+                                <th style="width: 220px;">
+                                    Attendance
+                                </th>
+                            </tr>
+
+                        </thead>
+
+                        <tbody>
+
+                            {% for student in students %}
+
+                            <tr>
+
+                                <td>
+                                    {{ forloop.counter }}
+                                </td>
+
+                                <td>
+                                    <strong>
+                                        {{ student.user.get_full_name }}
+                                    </strong>
+                                </td>
+
+                                <td>
+                                    {{ student.registration_number }}
+                                </td>
+
+                                <td style="
+    width: 50%;
+">
+
+
+      <div class="d-flex gap-3 flex-wrap">
+
+    <button
+        type="button"
+        class="status-btn btn btn-sm btn-outline-success"
+        data-status="present"
+    >
+        ✓ Present
+    </button>
+
+    <button
+        type="button"
+        class="status-btn btn  btn-sm btn-outline-danger"
+        data-status="absent"
+    >
+        ✕ Absent
+    </button>
+
+    <button
+        type="button"
+        class="status-btn btn btn-sm btn-outline-warning"
+        data-status="late"
+    >
+        ◷ Late
+    </button>
+
+    <button
+        type="button"
+        class="status-btn btn btn-sm btn-outline-primary"
+        data-status="excused"
+    >
+        ⓘ Excused
+    </button>
+
+</div>
+
+<input
+    type="hidden"
+    name="status_{{ student.id }}"
+    value="{{ student.attendance_status }}"
+    class="status-input"
+>
+
+<input
+    type="hidden"
+    name="status_{{ row.student.id }}"
+    value="{{ row.status }}"
+    class="status-input"
+>
+                                </td>
+
+                            </tr>
+
+                            {% empty %}
+
+                            <tr>
+
+                                <td
+                                    colspan="4"
+                                    class="text-center text-muted py-4"
+                                >
+                                    No active students in this class.
+                                </td>
+
+                            </tr>
+
+                            {% endfor %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+
+                {% if students %}
+
+                <div class="text-end mt-3">
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary"
+                    >
+                        <i class="fas fa-save me-1"></i>
+                        Save Attendance
+                    </button>
+
+                </div>
+
+                {% endif %}
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<script>
+
+document.addEventListener("DOMContentLoaded", function () {
+
+    const rows = document.querySelectorAll("tbody tr");
+
+    function activateButton(row, status) {
+
+        const buttons = row.querySelectorAll(".status-btn");
+
+        buttons.forEach(button => {
+
+            button.classList.remove(
+                "btn-success",
+                "btn-danger",
+                "btn-warning",
+                "btn-primary",
+                "text-white"
+            );
+
+            button.classList.add(
+                "btn-outline-" +
+                (
+                    button.dataset.status === "present"
+                        ? "success"
+                        : button.dataset.status === "absent"
+                            ? "danger"
+                            : button.dataset.status === "late"
+                                ? "warning"
+                                : "primary"
+                )
+            );
+
+        });
+
+        const selected = row.querySelector(
+            `[data-status="${status}"]`
+        );
+
+        if (!selected) return;
+
+        selected.classList.remove(
+            "btn-outline-success",
+            "btn-outline-danger",
+            "btn-outline-warning",
+            "btn-outline-primary"
+        );
+
+        selected.classList.add(
+            status === "present"
+                ? "btn-success"
+                : status === "absent"
+                    ? "btn-danger"
+                    : status === "late"
+                        ? "btn-warning"
+                        : "btn-primary",
+            "text-white"
+        );
+    }
+
+
+    rows.forEach(row => {
+
+        const input = row.querySelector(
+            ".status-input"
+        );
+
+        if (!input) return;
+
+        activateButton(
+            row,
+            input.value
+        );
+
+        row.querySelectorAll(".status-btn")
+            .forEach(button => {
+
+                button.addEventListener(
+                    "click",
+                    function () {
+
+                        input.value =
+                            this.dataset.status;
+
+                        activateButton(
+                            row,
+                            input.value
+                        );
+
+                    }
+                );
+
+            });
+
+    });
+
+});
+
+</script>
+
+{% endblock %}

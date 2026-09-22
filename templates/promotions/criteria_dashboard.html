@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+
+{% block title %}Promotion Criteria Dashboard{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="fw-bold mb-0">Promotion Criteria Management</h3>
+            <p class="text-muted small mb-0">Select a class arm to view or configure its annual promotion rules.</p>
+        </div>
+        <div>
+            <span class="badge bg-primary px-3 py-2 fs-6">
+                Active Session: {{ current_session.name|default:"Not Configured" }}
+            </span>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        {% for arm in class_arms %}
+        <div class="col-md-6 col-lg-4">
+            <div class="card h-100 shadow-sm border-0 hover-shadow">
+                <div class="card-body d-flex flex-column justify-content-between">
+                    <div>
+                        <div class="d-flex justify-content-between align-items-center mb-2">
+                            <h5 class="fw-bold text-primary mb-0">
+                                {{ arm.academic_class.name }} - {{ arm.name }}
+                            </h5>
+                            <span class="badge bg-light text-dark border">
+                                {{ arm.students.count }} Students
+                            </span>
+                        </div>
+                        <p class="text-muted small">
+                            Class Teacher: <strong>{{ arm.class_teacher|default:"Unassigned" }}</strong>
+                        </p>
+                    </div>
+
+                    <div class="pt-3 border-top mt-3">
+                        <a href="{% url 'promotions:criteria_detail' arm.id %}" class="btn btn-outline-primary w-100 fw-bold">
+                            <i class="fas fa-cog me-1"></i> Configure Criteria
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="col-12 text-center py-5">
+            <p class="text-muted mb-0">No class arms found. Please add academic classes and arms first.</p>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,623 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container-fluid dash-wrap">
+
+    <!-- HEADER -->
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+
+        <div>
+
+            <h3 class="dash-title mb-1">
+                Result Dashboard
+            </h3>
+
+            <div class="dash-subtitle">
+                {{ academic_session }}
+            </div>
+
+        </div>
+
+        <div>
+            <a href="{% url 'dashboard' %}" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
+            </a>
+        </div>
+
+    </div>
+
+
+    <!-- TERM TABS -->
+
+    <div class="dash-card mb-3">
+
+        <div class="dash-card-body pb-0">
+
+            <ul class="nav term-nav">
+
+                {% for term in terms %}
+
+                    <li class="nav-item">
+
+                        <a
+                            href="?term={{ term.id }}"
+                            class="term-tab
+                            {% if term.id == selected_term.id %}
+                                active
+                            {% endif %}
+                            "
+                        >
+                            {{ term.name }}
+                        </a>
+
+                    </li>
+
+                {% endfor %}
+
+            </ul>
+
+        </div>
+
+    </div>
+
+
+    <!-- RESULT SHEETS -->
+
+    <div class="dash-card">
+
+        <div class="dash-card-header">
+
+            <div class="d-flex justify-content-between align-items-center">
+
+                <span>
+                    {{ selected_term }} Result Sheets
+                </span>
+
+                <span class="small text-muted">
+                    Manage published results
+                </span>
+
+            </div>
+
+        </div>
+
+
+        <div class="dash-card-body">
+
+
+            <!-- BULK ACTIONS -->
+
+            <form
+                method="post"
+                action="{% url 'results:bulk_result_publish' %}"
+                id="bulkResultForm"
+            >
+
+                {% csrf_token %}
+
+
+                <div class="d-flex flex-wrap gap-2 mb-3">
+
+                    <button
+                        type="submit"
+                        name="action"
+                        value="publish"
+                        class="btn btn-sm btn-success"
+                        onclick="return confirm('Publish the selected result sheets?');"
+                    >
+                        <i class="fas fa-check-circle me-1"></i>
+                        Publish Selected
+                    </button>
+
+
+                    <button
+                        type="submit"
+                        name="action"
+                        value="unpublish"
+                        class="btn btn-sm btn-outline-secondary"
+                        onclick="return confirm('Unpublish the selected result sheets?');"
+                    >
+                        <i class="fas fa-undo me-1"></i>
+                        Unpublish Selected
+                    </button>
+
+                </div>
+
+                <div class="table-responsive">
+
+                    <table
+                        id="resultsTable"
+                        class="dash-table"
+                        width="100%"
+                    >
+
+                        <thead>
+                            <tr>
+                                <th>
+                                    <input
+                                        type="checkbox"
+                                        class="form-check-input"
+                                        id="selectAll"
+                                    >
+                                </th>
+
+                                <th>#</th>
+                                <th>Class</th>
+                                <th>Arm</th>
+                                <th>Subject</th>
+                                <th>Teacher</th>
+                                <th>Students</th>
+                                <th>Status</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+
+                        <tbody id="resultTableBody">
+
+                            {% include "results/partials/result_rows.html" %}
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<style>
+
+:root{
+
+    --dash-ink:#3d3d3d;
+    --dash-muted:#7d7d7d;
+    --dash-border:#e4e4e4;
+    --dash-bg:#fafafa;
+    --dash-accent:#5b7a94;
+
+}
+
+
+.dash-wrap{
+
+    font-family:'Public Sans',
+    -apple-system,
+    sans-serif;
+
+    color:var(--dash-ink);
+
+}
+
+
+.dash-title{
+
+    font-weight:600;
+    font-size:1.35rem;
+
+}
+
+
+.dash-subtitle{
+
+    font-size:.85rem;
+    color:var(--dash-muted);
+
+}
+
+
+.dash-card{
+
+    background:#fff;
+    border:1px solid var(--dash-border);
+    border-radius:10px;
+
+}
+
+
+.dash-card-header{
+
+    padding:.85rem 1.1rem;
+
+    border-bottom:
+        1px solid
+        var(--dash-border);
+
+    font-weight:600;
+    font-size:.9rem;
+
+}
+
+
+.dash-card-body{
+
+    padding:1rem 1.1rem 1.1rem;
+
+}
+
+
+/* TERMS */
+
+.term-nav{
+
+    display:flex;
+    gap:.25rem;
+
+    padding:0;
+
+    margin:0;
+
+    border-bottom:
+        1px solid
+        var(--dash-border);
+
+}
+
+
+.term-tab{
+
+    display:inline-block;
+
+    padding:.55rem .95rem;
+
+    font-size:.85rem;
+
+    font-weight:500;
+
+    color:var(--dash-muted);
+
+    text-decoration:none;
+
+    border-bottom:
+        2px solid
+        transparent;
+
+    margin-bottom:-1px;
+
+}
+
+
+.term-tab:hover{
+
+    color:var(--dash-ink);
+
+}
+
+
+.term-tab.active{
+
+    color:var(--dash-accent);
+
+    border-bottom-color:
+        var(--dash-accent);
+
+    font-weight:600;
+
+}
+
+
+/* TABLE */
+
+.dash-table{
+
+    width:100%;
+
+    border-collapse:
+        collapse;
+
+    font-size:.85rem;
+
+}
+
+
+.dash-table thead th{
+
+    text-align:left;
+
+    padding:.6rem;
+
+    font-size:.7rem;
+
+    text-transform:uppercase;
+
+    letter-spacing:.04em;
+
+    color:var(--dash-muted);
+
+    border-bottom:
+        1px solid
+        var(--dash-border);
+
+}
+
+
+.dash-table tbody td{
+
+    padding:.65rem;
+
+    border-bottom:
+        1px solid
+        var(--dash-border);
+
+    vertical-align:middle;
+
+}
+
+
+.dash-table tbody tr:hover{
+
+    background:var(--dash-bg);
+
+}
+
+
+.mono{
+
+    font-family:
+        'JetBrains Mono',
+        monospace;
+
+}
+
+
+/* STATUS SWITCH */
+
+.status-switch{
+
+    display:inline-flex;
+
+    align-items:center;
+
+    gap:.4rem;
+
+    border:1px solid;
+
+    border-radius:20px;
+
+    padding:.25rem .7rem;
+
+    font-size:.72rem;
+
+    font-weight:600;
+
+    cursor:pointer;
+
+    transition:.2s;
+
+}
+
+
+.status-switch.published{
+
+    background:#eef4f0;
+
+    border-color:#cfe2d5;
+
+    color:#39704f;
+
+}
+
+
+.status-switch.unpublished{
+
+    background:#f6f1e9;
+
+    border-color:#e4d7bc;
+
+    color:#92783e;
+
+}
+
+
+.switch-dot{
+
+    width:8px;
+
+    height:8px;
+
+    border-radius:50%;
+
+    display:inline-block;
+
+}
+
+
+.published .switch-dot{
+
+    background:#4d9b6d;
+
+}
+
+
+.unpublished .switch-dot{
+
+    background:#c09b50;
+
+}
+
+
+/* ACTIONS */
+
+.action-cell{
+
+    white-space:nowrap;
+
+}
+
+
+.btn-ghost{
+
+    display:inline-flex;
+
+    align-items:center;
+
+    gap:.35rem;
+
+    padding:.3rem .7rem;
+
+    font-size:.78rem;
+
+    font-weight:500;
+
+    border:1px solid var(--dash-border);
+
+    border-radius:8px;
+
+    color:var(--dash-ink);
+
+    text-decoration:none;
+
+    background:#fff;
+
+    margin-right:.3rem;
+
+}
+
+
+.btn-ghost:hover{
+
+    border-color:
+        var(--dash-accent);
+
+    color:
+        var(--dash-accent);
+
+}
+
+
+.empty-row{
+
+    padding:1.5rem !important;
+
+    color:var(--dash-muted);
+
+}
+
+</style>
+
+
+<!-- HTMX -->
+
+<script
+    src="https://unpkg.com/htmx.org@2.0.4"
+    defer>
+</script>
+
+
+<!-- DATATABLES -->
+
+<script>
+
+document.addEventListener(
+    "DOMContentLoaded",
+    function () {
+
+        const table =
+            new DataTable(
+                "#resultsTable",
+                {
+                    pageLength: 10,
+
+                    lengthMenu: [
+                        [10, 25, 50, -1],
+                        [10, 25, 50, "All"]
+                    ],
+
+                    columnDefs: [
+
+                        {
+                            orderable:false,
+                            targets:[
+                                0,
+                                7,
+                                8
+                            ]
+                        }
+
+                    ]
+
+                }
+            );
+
+
+        /*
+        ----------------------------------------
+        SELECT ALL
+        ----------------------------------------
+        */
+
+        const selectAll =
+            document.getElementById(
+                "selectAll"
+            );
+
+
+        selectAll.addEventListener(
+            "change",
+            function () {
+
+                document
+                    .querySelectorAll(
+                        ".sheet-check"
+                    )
+                    .forEach(
+                        function (checkbox) {
+
+                            checkbox.checked =
+                                selectAll.checked;
+
+                        }
+                    );
+
+            }
+        );
+
+
+        /*
+        ----------------------------------------
+        UPDATE SELECT ALL STATE
+        ----------------------------------------
+        */
+
+        document.addEventListener(
+            "change",
+            function (event) {
+
+                if (
+                    event.target.classList
+                    .contains("sheet-check")
+                ) {
+
+                    const boxes =
+                        document.querySelectorAll(
+                            ".sheet-check"
+                        );
+
+                    const checked =
+                        document.querySelectorAll(
+                            ".sheet-check:checked"
+                        );
+
+                    selectAll.checked =
+                        boxes.length > 0 &&
+                        boxes.length ===
+                        checked.length;
+
+                }
+
+            }
+        );
+
+    }
+);
+
+</script>
+
+{% endblock %}

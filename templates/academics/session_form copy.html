@@ -1,0 +1,37 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="card">
+  <div class="card-header">
+    <h4>Academic Session</h4>
+  </div>
+
+  <form method="post">
+    {% csrf_token %}
+
+    <div class="card-body">
+      <div class="row">
+        {% for field in form %}
+
+        <div class="col-md-6 mb-3">
+          <label class="form-label"> {{ field.label }} </label>
+
+          {{ field }} {% if field.errors %}
+          <div class="text-danger small">{{ field.errors }}</div>
+          {% endif %}
+        </div>
+
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="card-footer">
+      <button class="btn btn-primary">Save</button>
+
+      <a href="{% url 'academics:session_list' %}" class="btn btn-secondary">
+        Cancel
+      </a>
+    </div>
+  </form>
+</div>
+
+{% endblock %}

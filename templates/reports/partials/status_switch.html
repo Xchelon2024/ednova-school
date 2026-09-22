@@ -1,0 +1,27 @@
+{% if sheet.published %}
+
+<button
+  type="button"
+  class="status-switch published"
+  hx-post="{% url 'results:toggle_result_publish' sheet.id %}"
+  hx-target="this"
+  hx-swap="outerHTML"
+>
+  <span class="switch-dot"></span>
+  Published
+</button>
+
+{% else %}
+
+<button
+  type="button"
+  class="status-switch unpublished"
+  hx-post="{% url 'results:toggle_result_publish' sheet.id %}"
+  hx-target="this"
+  hx-swap="outerHTML"
+>
+  <span class="switch-dot"></span>
+  Unpublished
+</button>
+
+{% endif %}

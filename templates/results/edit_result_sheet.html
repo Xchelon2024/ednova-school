@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container-fluid entry-wrap">
+
+  <!-- HEADER -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h4 class="entry-title">Enter Results</h4>
+      <p class="entry-subtitle mb-0">
+        {{ assignment.academic_class }} - {{ assignment.class_arm }} - {{ assignment.subject }}
+      </p>
+      <small class="entry-meta">{{ selected_session }} | {{ selected_term.name }}</small>
+    </div>
+
+    <a href="{% url 'results:dashboard' %}" class="btn-ghost">
+      <i class="fas fa-arrow-left"></i>
+      Back
+    </a>
+  </div>
+
+  <!-- RESULT ENTRY -->
+  <form method="post">
+    {% csrf_token %}
+
+    <div class="entry-card">
+      <div class="entry-card-header">
+        <strong>{{ assignment.subject }}</strong>
+        <button type="submit" class="btn-solid">
+          <i class="fas fa-save"></i>
+          Save Results
+        </button>
+      </div>
+
+      <div class="entry-card-body">
+        <div class="table-responsive">
+          <table class="entry-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Student</th>
+                <th>Admission No.</th>
+                {% for assessment in assessments %}
+                <th class="text-center">{{ assessment.name }}<br><small>/ {{ assessment.score }}</small></th>
+                {% endfor %}
+              </tr>
+            </thead>
+
+            <tbody>
+              {% for row in result_rows %}
+              <tr>
+                <td>{{ forloop.counter }}</td>
+                <td class="student-name">{{ row.student_subject.student.user.get_full_name }}</td>
+                <td class="mono">{{ row.student_subject.student.registration_number }}</td>
+
+                {% for cell in row.cells %}
+                <td>
+                  <input
+                    type="number"
+                    name="score_{{ row.student_subject.pk }}_{{ cell.assessment.pk }}"
+                    value="{{ cell.value }}"
+                    min="0"
+                    max="{{ cell.assessment.score }}"
+                    step="0.01"
+                    class="entry-input"
+                  >
+                </td>
+                {% endfor %}
+              </tr>
+
+              {% empty %}
+              <tr>
+                <td colspan="{{ assessments|length|add:3 }}" class="empty-row">
+                  No students found for this class, arm and subject.
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {% if result_rows %}
+      <div class="entry-card-footer">
+        <button type="submit" class="btn-solid">
+          <i class="fas fa-save"></i>
+          Save Results
+        </button>
+      </div>
+      {% endif %}
+    </div>
+  </form>
+</div>
+
+<style>
+  :root{
+    --ink:#3d3d3d;
+    --muted:#7d7d7d;
+    --border:#e4e4e4;
+    --bg:#fafafa;
+    --accent:#5b7a94;
+  }
+
+  .entry-wrap{ font-family:'Public Sans', -apple-system, sans-serif; color:var(--ink); }
+
+  .entry-title{ font-weight:600; font-size:1.2rem; margin:0 0 .15rem; color:var(--ink); }
+  .entry-subtitle{ font-size:.85rem; color:var(--muted); }
+  .entry-meta{ color:var(--muted); }
+
+  .btn-solid, .btn-ghost{
+    display:inline-flex; align-items:center; gap:.4rem;
+    padding:.4rem .85rem; font-size:.82rem; font-weight:500;
+    border-radius:8px; text-decoration:none; border:1px solid var(--border);
+    cursor:pointer;
+  }
+  .btn-solid{ background:var(--accent); border-color:var(--accent); color:#fff; }
+  .btn-solid:hover{ background:#4a6478; border-color:#4a6478; color:#fff; }
+  .btn-ghost{ background:#fff; color:var(--ink); }
+  .btn-ghost:hover{ border-color:var(--accent); color:var(--accent); }
+
+  .entry-card{ background:#fff; border:1px solid var(--border); border-radius:12px; overflow:hidden; }
+  .entry-card-header{
+    display:flex; justify-content:space-between; align-items:center;
+    padding:.85rem 1.1rem; border-bottom:1px solid var(--border); font-size:.9rem;
+  }
+  .entry-card-body{ padding:1rem 1.1rem; }
+  .entry-card-footer{ padding:.85rem 1.1rem; border-top:1px solid var(--border); text-align:right; }
+
+  .entry-table{ width:100%; border-collapse:collapse; font-size:.85rem; }
+  .entry-table th{
+    text-align:left; padding:.6rem .5rem; font-size:.68rem; text-transform:uppercase;
+    letter-spacing:.04em; color:var(--muted); border-bottom:1px solid var(--border); font-weight:600;
+    background:var(--bg);
+  }
+  .entry-table td{ padding:.5rem; border-bottom:1px solid var(--border); vertical-align:middle; }
+  .entry-table tbody tr:hover{ background:var(--bg); }
+  .student-name{ font-weight:600; }
+  .mono{ font-family:'JetBrains Mono', monospace; }
+
+  .entry-input{
+    width:70px; text-align:center; padding:.3rem .3rem;
+    border:1px solid var(--border); border-radius:6px; font-size:.85rem;
+    font-family:'JetBrains Mono', monospace; color:var(--ink);
+  }
+  .entry-input:focus{
+    outline:none; border-color:var(--accent); box-shadow:0 0 0 2px rgba(91,122,148,.15);
+  }
+
+  .empty-row{ text-align:center; padding:1.5rem !important; color:var(--muted); }
+</style>
+
+{% endblock %}

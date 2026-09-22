@@ -1,0 +1,116 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="container-fluid">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="fw-bold">Record Payment</h3>
+
+      <div class="text-muted">
+        {{ invoice.invoice_number }} — {{ invoice.student.user.get_full_name }}
+      </div>
+    </div>
+
+    <a
+      href="{% url 'finance:invoice_detail' invoice.id %}"
+      class="btn btn-secondary btn-sm"
+    >
+      <i class="fas fa-arrow-left"></i>
+      Back to Invoice
+    </a>
+  </div>
+
+  <div class="row">
+    <div class="col-md-5">
+      <div class="card shadow">
+        <div class="card-header">
+          <strong>Payment Summary</strong>
+        </div>
+
+        <div class="card-body">
+          <p>
+            <strong>Invoice Total:</strong><br />
+            ₦{{ invoice.total_amount|floatformat:2 }}
+          </p>
+
+          <p>
+            <strong>Already Paid:</strong><br />
+            ₦{{ invoice.amount_paid|floatformat:2 }}
+          </p>
+
+          <hr />
+
+          <h4>Outstanding: ₦{{ balance|floatformat:2 }}</h4>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-7">
+      <div class="card shadow">
+        <div class="card-header">
+          <strong>Payment Details</strong>
+        </div>
+
+        <div class="card-body">
+          <form method="post">
+            {% csrf_token %}
+
+            <div class="form-group mb-3">
+              <label> Amount </label>
+
+              <input
+                type="number"
+                name="amount"
+                class="form-control"
+                step="0.01"
+                min="0.01"
+                max="{{ balance }}"
+                required
+              />
+
+              <small class="text-muted">
+                Maximum: ₦{{ balance|floatformat:2 }}
+              </small>
+            </div>
+
+            <div class="form-group mb-3">
+              <label> Payment Method </label>
+
+              <select name="method" class="form-control" required>
+                <option value="">Select payment method</option>
+
+                <option value="cash">Cash</option>
+
+                <option value="bank">Bank Transfer</option>
+
+                <option value="pos">POS</option>
+
+                <option value="online">Online</option>
+              </select>
+            </div>
+
+            <div class="form-group mb-4">
+              <label>
+                Reference
+                <small class="text-muted"> (optional) </small>
+              </label>
+
+              <input
+                type="text"
+                name="reference"
+                class="form-control"
+                placeholder="Transaction / receipt reference"
+              />
+            </div>
+
+            <button type="submit" class="btn btn-success">
+              <i class="fas fa-check"></i>
+              Save Payment
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,151 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="container-fluid">
+  <!-- HEADER -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="fw-bold mb-1">Student Financial Account</h3>
+
+      <div class="text-muted">{{ student.user.get_full_name }}</div>
+
+      <small class="text-muted">
+        {{ student.registration_number }} {% if student.class_arm %} · {{
+        student.class_arm }} {% endif %}
+      </small>
+    </div>
+
+    <a
+      href="{% url 'students:student_detail' student.id %}"
+      class="btn btn-secondary btn-sm"
+    >
+      <i class="fas fa-arrow-left"></i>
+      Back to Student
+    </a>
+  </div>
+
+  <!-- SUMMARY CARDS -->
+
+  <div class="row mb-4">
+    <div class="col-md-4 mb-3">
+      <div class="card shadow-sm border-left-primary h-100">
+        <div class="card-body">
+          <div class="text-muted small">TOTAL BILLED</div>
+
+          <h3 class="fw-bold mb-0">₦{{ total_billed|floatformat:2 }}</h3>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+      <div class="card shadow-sm border-left-success h-100">
+        <div class="card-body">
+          <div class="text-muted small">TOTAL PAID</div>
+
+          <h3 class="fw-bold text-success mb-0">
+            ₦{{ total_paid|floatformat:2 }}
+          </h3>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-md-4 mb-3">
+      <div class="card shadow-sm border-left-danger h-100">
+        <div class="card-body">
+          <div class="text-muted small">OUTSTANDING</div>
+
+          <h3 class="fw-bold text-danger mb-0">
+            ₦{{ outstanding|floatformat:2 }}
+          </h3>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- INVOICE HISTORY -->
+
+  <div class="card shadow">
+    <div class="card-header">
+      <strong> Invoice History </strong>
+    </div>
+
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-bordered table-hover">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Invoice</th>
+              <th>Session</th>
+              <th>Term</th>
+              <th>Fee Structure</th>
+              <th>Billed</th>
+              <th>Paid</th>
+              <th>Balance</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {% for invoice in invoices %}
+
+            <tr>
+              <td>{{ forloop.counter }}</td>
+
+              <td>{{ invoice.invoice_number }}</td>
+
+              <td>{{ invoice.fee_structure.academic_session }}</td>
+
+              <td>{{ invoice.fee_structure.academic_term.name }}</td>
+
+              <td>{{ invoice.fee_structure.name }}</td>
+
+              <td>₦{{ invoice.total_amount|floatformat:2 }}</td>
+
+              <td>₦{{ invoice.amount_paid|floatformat:2 }}</td>
+
+              <td>₦{{ invoice.balance|floatformat:2 }}</td>
+
+              <td>
+                {% if invoice.status == "paid" %}
+
+                <span class="badge badge-success"> Paid </span>
+
+                {% elif invoice.status == "partial" %}
+
+                <span class="badge badge-warning"> Partial </span>
+
+                {% else %}
+
+                <span class="badge badge-danger"> Unpaid </span>
+
+                {% endif %}
+              </td>
+
+              <td>
+                <a
+                  href="{% url 'finance:invoice_detail' invoice.id %}"
+                  class="btn btn-primary btn-sm"
+                >
+                  View
+                </a>
+              </td>
+            </tr>
+
+            {% empty %}
+
+            <tr>
+              <td colspan="10" class="text-center py-4 text-muted">
+                No financial records found for this student.
+              </td>
+            </tr>
+
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

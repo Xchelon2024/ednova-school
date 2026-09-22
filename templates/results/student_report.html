@@ -1,0 +1,294 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="container-fluid">
+  <h3>Student Report</h3>
+
+  <div class="card mb-4">
+    <div class="card-header">Select Report Period</div>
+
+    <div class="card-body">
+      <form method="get">
+        <div class="row">
+          <div class="col-md-5">
+            <label> Academic Session </label>
+
+            <select name="session" class="form-control" required>
+              <option value="">Select Session</option>
+
+              {% for session in sessions %}
+
+              <option
+                value="{{ session.pk }}"
+                {%
+                if
+                selected_session.pk=""
+                ="session.pk"
+                %}
+                selected
+                {%
+                endif
+                %}
+              >
+                {{ session }}
+              </option>
+
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="col-md-5">
+            <label> Academic Term </label>
+
+            <select name="term" class="form-control" required>
+              {% if selected_term %}
+
+              <option value="{{ selected_term.pk }}">
+                {{ selected_term }}
+              </option>
+
+              {% else %}
+
+              <option value="">Select Term</option>
+
+              {% endif %}
+            </select>
+          </div>
+
+          <div class="col-md-2">
+            <label>&nbsp;</label>
+
+            <button type="submit" class="btn btn-primary btn-block">
+              View Report
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  {% if report_data %}
+
+  <div class="card">
+    <div class="card-header">
+      <!-- TITLE -->
+      <div class="report-title">{{ student.user.get_full_name }} REPORT</div>
+
+      <!-- STUDENT INFORMATION -->
+      <table class="student-info-table">
+        <tbody>
+          <tr>
+            <th>SURNAME</th>
+            <th>OTHER NAMES</th>
+            <th>SEX</th>
+            <th>CLASS</th>
+            <th>ADMISSION No.</th>
+          </tr>
+
+          <tr>
+            <td>{{ student.user.last_name }}</td>
+            <td>{{ student.user.first_name }}</td>
+            <td>{{ student.gender }}</td>
+            <td>{{ student.academic_class }}</td>
+            <td>{{ student.registration_number }}</td>
+          </tr>
+
+          <tr>
+            <th>ACADEMIC SESSION</th>
+            <th>TERM</th>
+            <th>CLASS POPULATION</th>
+
+            <th>NEXT TERM START</th>
+          </tr>
+
+          <tr>
+            <td>{{ selected_session }}</td>
+            <td>{{ selected_term.name }}</td>
+
+            <td>{{ class_population|default:"--" }}</td>
+
+            <td>{{ next_term_start|default:"--" }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-bordered report-results-table">
+          <thead>
+            <tr>
+              <th rowspan="2">S/N</th>
+
+              <th rowspan="2" class="subject-column">SUBJECT</th>
+
+              {% for assessment in assessments %}
+
+              <th class="text-center">
+                {{ assessment.name|upper }}
+                <small class="d-block"> ({{ assessment.score }}) </small>
+              </th>
+
+              {% endfor %}
+
+              <th rowspan="2" class="text-center">
+                TOTAL
+                <small class="d-block">
+                  ({{ report_data.maximum_total }})
+                </small>
+              </th>
+
+              <th rowspan="2" class="text-center">GRADE</th>
+
+              <th rowspan="2" class="text-center">REMARKS</th>
+            </tr>
+
+            <tr>
+              {% for assessment in assessments %}
+
+              <th class="text-center">/ {{ assessment.score }}</th>
+
+              {% endfor %}
+            </tr>
+          </thead>
+
+          <tbody>
+            {% for row in report_data.rows %}
+
+            <tr>
+              <td class="text-center">{{ forloop.counter }}</td>
+
+              <td>{{ row.subject }}</td>
+
+              {% for cell in row.scores %}
+
+              <td class="text-center">
+                {% if cell.value is not None %} {{ cell.value|floatformat:0 }}
+                {% else %} -- {% endif %}
+              </td>
+
+              {% endfor %}
+
+              <td class="text-center font-weight-bold">
+                {{ row.total|floatformat:0 }}
+              </td>
+
+              <td class="text-center font-weight-bold">{{ row.grade }}</td>
+
+              <td>{{ row.remark }}</td>
+            </tr>
+
+            {% empty %}
+
+            <tr>
+              <td
+                colspan="{{ assessments|length|add:'5' }}"
+                class="text-center"
+              >
+                No results available.
+              </td>
+            </tr>
+
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <div class="card-footer">
+        <div class="row mt-4">
+          <div class="col-md-4">
+            <strong>Total:</strong>
+            {{ report_data.grand_total }}
+          </div>
+
+          <div class="col-md-4">
+            <strong>Subjects:</strong>
+            {{ report_data.subject_count }}
+          </div>
+
+          <div class="col-md-4">
+            <strong>Average:</strong>
+            {{ report_data.average|floatformat:2 }}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {% endif %}
+</div>
+<style>
+  /* =========================================
+   REPORT HEADER
+========================================= */
+
+  .report-header {
+    width: 100%;
+    margin-bottom: 14px;
+  }
+
+  /* TITLE BAR */
+
+  .report-title {
+    background: #190250;
+    color: #ffffff;
+    text-align: center;
+    font-size: 20px;
+    font-weight: 500;
+    padding: 12px 10px;
+    border: 1px solid #0e034d;
+    text-transform: uppercase;
+  }
+
+  /* STUDENT INFORMATION TABLE */
+
+  .student-info-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 11px;
+  }
+
+  .student-info-table th,
+  .student-info-table td {
+    border: 1px solid #d5d5d5;
+    padding: 5px 8px;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  .student-info-table th {
+    font-weight: 600;
+    background: #ffffff;
+  }
+
+  .student-info-table td {
+    font-weight: 400;
+  }
+
+  /* COLUMN WIDTHS */
+
+  .student-info-table th:nth-child(1),
+  .student-info-table td:nth-child(1) {
+    width: 20%;
+  }
+
+  .student-info-table th:nth-child(2),
+  .student-info-table td:nth-child(2) {
+    width: 20%;
+  }
+
+  .student-info-table th:nth-child(3),
+  .student-info-table td:nth-child(3) {
+    width: 25%;
+  }
+
+  .student-info-table th:nth-child(4),
+  .student-info-table td:nth-child(4) {
+    width: 20%;
+  }
+
+  .student-info-table th:nth-child(5),
+  .student-info-table td:nth-child(5) {
+    width: 15%;
+  }
+</style>
+{% endblock %}

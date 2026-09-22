@@ -1,0 +1,162 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container-fluid py-4">
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+
+        <div>
+            <h3 class="fw-bold mb-1">
+                Bulk Student Import
+            </h3>
+
+            <div class="text-muted">
+                Import multiple students from Excel or CSV
+            </div>
+        </div>
+
+        <a
+            href="{% url 'students:download_template' %}"
+            class="btn btn-outline-primary"
+        >
+            <i class="fas fa-download me-1"></i>
+            Download Template
+        </a>
+
+    </div>
+
+
+    <div class="card border-0 shadow-sm">
+
+        <div class="card-body">
+
+            <form method="post" enctype="multipart/form-data">
+
+                {% csrf_token %}
+
+                {% if form.non_field_errors %}
+
+                    <div class="alert alert-danger">
+                        {{ form.non_field_errors }}
+                    </div>
+
+                {% endif %}
+
+
+                <div class="row g-3">
+
+                    <div class="col-md-6">
+
+                        <label class="form-label fw-semibold">
+                            Academic Class
+                        </label>
+
+                        {{ form.academic_class }}
+
+                        {% if form.academic_class.errors %}
+                            <div class="text-danger small mt-1">
+                                {{ form.academic_class.errors }}
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+
+                    <div class="col-md-6">
+
+                        <label class="form-label fw-semibold">
+                            Class Arm
+                        </label>
+
+                        {{ form.class_arm }}
+
+                        {% if form.class_arm.errors %}
+                            <div class="text-danger small mt-1">
+                                {{ form.class_arm.errors }}
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+
+                    <div class="col-12">
+
+                        <label class="form-label fw-semibold">
+                            Student File
+                        </label>
+
+                        {{ form.file }}
+
+                        <div class="form-text">
+                            Upload the completed Excel or CSV template.
+                        </div>
+
+                        {% if form.file.errors %}
+                            <div class="text-danger small mt-1">
+                                {{ form.file.errors }}
+                            </div>
+                        {% endif %}
+
+                    </div>
+
+                </div>
+
+
+                <div class="alert alert-info mt-4">
+
+                    <strong>
+                        <i class="fas fa-info-circle me-1"></i>
+                        Important
+                    </strong>
+
+                    <ul class="mb-0 mt-2">
+
+                        <li>
+                            Academic Class and Class Arm are selected above.
+                        </li>
+
+                        <li>
+                            Do not include registration numbers in the file.
+                        </li>
+
+                        <li>
+                            Registration numbers are generated automatically.
+                        </li>
+
+                        <li>
+                            Students will automatically receive their
+                            default account password.
+                        </li>
+
+                        <li>
+                            Students will automatically receive the subjects
+                            configured for their class.
+                        </li>
+
+                    </ul>
+
+                </div>
+
+
+                <div class="text-end mt-4">
+
+                    <button
+                        type="submit"
+                        class="btn btn-primary px-4"
+                    >
+                        <i class="fas fa-upload me-1"></i>
+                        Import Students
+                    </button>
+
+                </div>
+
+            </form>
+
+        </div>
+
+    </div>
+
+</div>
+
+{% endblock %}

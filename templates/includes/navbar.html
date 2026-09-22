@@ -1,0 +1,340 @@
+{% load static %}
+<!-- Navbar Header -->
+<nav
+  class="navbar navbar-header navbar-header-transparent navbar-expand-lg border-bottom"
+>
+  <div class="container-fluid">
+    <!-- Left Search Form -->
+    <nav
+      class="navbar navbar-header-left navbar-expand-lg navbar-form nav-search p-0 d-none d-lg-flex"
+    >
+      <div class="input-group">
+        <div class="input-group-prepend">
+          <button type="submit" class="btn btn-search pe-1">
+            <i class="fa fa-search search-icon"></i>
+          </button>
+        </div>
+        <input type="text" placeholder="Search..." class="form-control" />
+      </div>
+    </nav>
+
+    <ul class="navbar-nav topbar-nav ms-md-auto align-items-center">
+      <!-- Mobile Search Toggle -->
+      <li class="nav-item topbar-icon dropdown hidden-caret d-flex d-lg-none">
+        <a
+          class="nav-link dropdown-toggle"
+          data-bs-toggle="dropdown"
+          href="#"
+          role="button"
+          aria-expanded="false"
+        >
+          <i class="fa fa-search"></i>
+        </a>
+        <ul class="dropdown-menu dropdown-search animated fadeIn">
+          <form class="navbar-left navbar-form nav-search">
+            <div class="input-group">
+              <input type="text" placeholder="Search..." class="form-control" />
+            </div>
+          </form>
+        </ul>
+      </li>
+
+      <!-- Messages Dropdown -->
+      <li class="nav-item topbar-icon dropdown hidden-caret">
+        <a
+          class="nav-link dropdown-toggle"
+          href="#"
+          id="messageDropdown"
+          role="button"
+          data-bs-toggle="dropdown"
+          aria-haspopup="true"
+          aria-expanded="false"
+        >
+          <i class="fa fa-envelope"></i>
+        </a>
+        <ul
+          class="dropdown-menu messages-notif-box animated fadeIn"
+          aria-labelledby="messageDropdown"
+        >
+          <li>
+            <div
+              class="dropdown-title d-flex justify-content-between align-items-center"
+            >
+              Messages
+              <a href="#" class="small">Mark all as read</a>
+            </div>
+          </li>
+          <li>
+            <div class="message-notif-scroll scrollbar-outer">
+              <div class="notif-center">
+                <a href="#">
+                  <div class="notif-content">
+                    <span class="subject">System Admin</span>
+                    <span class="block">Welcome to the portal!</span>
+                    <span class="time">Just now</span>
+                  </div>
+                </a>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </li>
+
+      <!-- Notifications Dropdown -->
+      <li class="nav-item topbar-icon dropdown hidden-caret">
+        <a
+          class="nav-link dropdown-toggle"
+          href="#"
+          id="notifDropdown"
+          role="button"
+          data-bs-toggle="dropdown"
+          aria-haspopup="true"
+          aria-expanded="false"
+        >
+          <i class="fa fa-bell"></i>
+          <span class="notification">1</span>
+        </a>
+        <ul
+          class="dropdown-menu notif-box animated fadeIn"
+          aria-labelledby="notifDropdown"
+        >
+          <li>
+            <div class="dropdown-title">You have 1 new notification</div>
+          </li>
+          <li>
+            <div class="notif-scroll scrollbar-outer">
+              <div class="notif-center">
+                <a href="#">
+                  <div class="notif-icon notif-primary">
+                    <i class="fa fa-info-circle"></i>
+                  </div>
+                  <div class="notif-content">
+                    <span class="block">Academic term active</span>
+                    <span class="time">Today</span>
+                  </div>
+                </a>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </li>
+
+      <!-- ROLE-BASED QUICK ACTIONS -->
+      <li class="nav-item topbar-icon dropdown hidden-caret">
+        <a
+          class="nav-link"
+          data-bs-toggle="dropdown"
+          href="#"
+          aria-expanded="false"
+          title="Quick Actions"
+        >
+          <i class="fas fa-layer-group"></i>
+        </a>
+        <div class="dropdown-menu quick-actions animated fadeIn">
+          <div class="quick-actions-header">
+            <span class="title mb-1">Quick Actions</span>
+            <span class="subtitle op-7">
+              {% if request.user.is_superuser %} 
+              Administrator Shortcuts 
+              {% elif request.user.is_staff %} 
+              Teacher Shortcuts 
+              {% else %} 
+              Student Shortcuts 
+              {% endif %}
+            </span>
+          </div>
+          <div class="quick-actions-scroll scrollbar-outer">
+            <div class="quick-actions-items">
+              <div class="row m-0">
+                {% if request.user.is_superuser %}
+                <!-- ADMIN SHORTCUTS -->
+                <a class="col-6 col-md-4 p-0" href="{% url 'admin:index' %}">
+                  <div class="quick-actions-item">
+                    <div class="avatar-item bg-danger rounded-circle">
+                      <i class="fas fa-cogs"></i>
+                    </div>
+                    <span class="text">Django Admin</span>
+                  </div>
+                </a>
+                <a class="col-6 col-md-4 p-0" href="#">
+                  <div class="quick-actions-item">
+                    <div class="avatar-item bg-warning rounded-circle">
+                      <i class="fas fa-users-cog"></i>
+                    </div>
+                    <span class="text">Manage Users</span>
+                  </div>
+                </a>
+                <a class="col-6 col-md-4 p-0" href="#">
+                  <div class="quick-actions-item">
+                    <div class="avatar-item bg-info rounded-circle">
+                      <i class="fas fa-chart-bar"></i>
+                    </div>
+                    <span class="text">School Reports</span>
+                  </div>
+                </a>
+
+                {% elif request.user.is_staff %}
+                <!-- TEACHER SHORTCUTS -->
+                <a
+                  class="col-6 col-md-4 p-0"
+                  href="{% url 'staff:teacher_dashboard' %}"
+                >
+                  <div class="quick-actions-item">
+                    <div class="avatar-item bg-primary rounded-circle">
+                      <i class="fas fa-chalkboard-teacher"></i>
+                    </div>
+                    <span class="text">Class Arm</span>
+                  </div>
+                </a>
+                <a class="col-6 col-md-4 p-0" href="#">
+                  <div class="quick-actions-item">
+                    <div class="avatar-item bg-success rounded-circle">
+                      <i class="fas fa-pen-alt"></i>
+                    </div>
+                    <span class="text">Assessments</span>
+                  </div>
+                </a>
+                <a class="col-6 col-md-4 p-0" href="#">
+                  <div class="quick-actions-item">
+                    <div class="avatar-item bg-secondary rounded-circle">
+                      <i class="fas fa-clipboard-list"></i>
+                    </div>
+                    <span class="text">Attendance</span>
+                  </div>
+                </a>
+
+                {% else %}
+                <!-- STUDENT SHORTCUTS -->
+                <a class="col-6 col-md-4 p-0" href="#">
+                  <div class="quick-actions-item">
+                    <div class="avatar-item bg-success rounded-circle">
+                      <i class="fas fa-poll"></i>
+                    </div>
+                    <span class="text">My Results</span>
+                  </div>
+                </a>
+                <a class="col-6 col-md-4 p-0" href="#">
+                  <div class="quick-actions-item">
+                    <div class="avatar-item bg-info rounded-circle">
+                      <i class="fas fa-book"></i>
+                    </div>
+                    <span class="text">Subjects</span>
+                  </div>
+                </a>
+                <a class="col-6 col-md-4 p-0" href="#">
+                  <div class="quick-actions-item">
+                    <div class="avatar-item bg-warning rounded-circle">
+                      <i class="fas fa-calendar-alt"></i>
+                    </div>
+                    <span class="text">Timetable</span>
+                  </div>
+                </a>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+      </li>
+
+      <!-- DYNAMIC USER PROFILE MENU -->
+      <li class="nav-item topbar-user dropdown hidden-caret">
+        <a
+          class="dropdown-toggle profile-pic"
+          data-bs-toggle="dropdown"
+          href="#"
+          aria-expanded="false"
+        >
+          <div class="avatar-sm">
+            {% if request.user.student_profile.passport %}
+            <img
+              src="{{ request.user.student_profile.passport.url }}"
+              alt="Profile"
+              class="avatar-img rounded-circle"
+            />
+            {% elif request.user.staff_profile.passport %}
+            <img
+              src="{{ request.user.staff_profile.passport.url }}"
+              alt="Profile"
+              class="avatar-img rounded-circle"
+            />
+            {% else %}
+            <div
+              class="avatar-img rounded-circle bg-primary text-white d-flex align-items-center justify-content-center fw-bold"
+            >
+              {{ request.user.first_name|slice:":1"|default:"U" }}
+            </div>
+            {% endif %}
+          </div>
+          <span class="profile-username">
+            <span class="op-7">Hi,</span>
+            <span class="fw-bold"
+              >{{ request.user.first_name|default:request.user.username }}</span
+            >
+          </span>
+        </a>
+        <ul class="dropdown-menu dropdown-user animated fadeIn">
+          <div class="dropdown-user-scroll scrollbar-outer">
+            <li>
+              <div class="user-box">
+                <div class="avatar-lg">
+                  {% if request.user.student_profile.passport %}
+                  <img
+                    src="{{ request.user.student_profile.passport.url }}"
+                    alt="Profile"
+                    class="avatar-img rounded"
+                  />
+                  {% elif request.user.staff_profile.passport %}
+                  <img
+                    src="{{ request.user.staff_profile.passport.url }}"
+                    alt="Profile"
+                    class="avatar-img rounded"
+                  />
+                  {% else %}
+                  <div
+                    class="avatar-img rounded bg-primary text-white d-flex align-items-center justify-content-center fw-bold fs-3"
+                    style="width: 60px; height: 60px"
+                  >
+                    {{ request.user.first_name|slice:":1"|default:"U" }}
+                  </div>
+                  {% endif %}
+                </div>
+                <div class="u-text">
+                  <h4>
+                    {{ request.user.get_full_name|default:request.user.username  }}
+                  </h4>
+                  <p class="text-muted small mb-1">
+                    {{ request.user.email|default:"" }}
+                  </p>
+                  <span
+                    class="badge {% if request.user.is_superuser %}bg-danger{% elif request.user.is_staff %}bg-primary{% else %}bg-info{% endif %}"
+                  >
+                    {% if request.user.is_superuser %}Admin{% elif request.user.is_staff %}Teacher{% else %}Student{% endif %}
+                  </span>
+                </div>
+              </div>
+            </li>
+            <li>
+              <div class="dropdown-divider"></div>
+              <a class="dropdown-item" href="#">
+                <i class="fas fa-user me-2"></i> View Profile
+              </a>
+              <a class="dropdown-item" href="#">
+                <i class="fas fa-cog me-2"></i> Account Settings
+              </a>
+              <div class="dropdown-divider"></div>
+              <form method="post" action="{% url 'accounts:logout' %}">
+                {% csrf_token %}
+                <button
+                  type="submit"
+                  class="dropdown-item text-danger w-100 text-start border-0 bg-transparent"
+                >
+                  <i class="fas fa-sign-out-alt me-2"></i> Logout
+                </button>
+              </form>
+            </li>
+          </div>
+        </ul>
+      </li>
+    </ul>
+  </div>
+</nav>

@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: school-management
+    env: python
+    buildCommand: "./build.sh"
+    startCommand: "gunicorn school_management.wsgi:application"
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.2
+      - key: DEBUG
+        value: "False"
+      - key: SECRET_KEY
+        generateValue: true

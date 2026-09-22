@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+
+{% block content %}
+<div class="container my-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h2>Set Promotion Criteria</h2>
+      <h5 class="text-muted">{{ class_arm.academic_class.name }} — {{ class_arm.name }} ({{ session }})</h5>
+    </div>
+    <a href="{% url 'promotions:criteria_dashboard' %}" class="btn btn-outline-secondary">&larr; Back to Dashboard</a>
+  </div>
+
+  
+
+
+<div class="card ">
+  <div class="card-body">
+
+    <form method="post">
+    {% csrf_token %}
+    
+    <!-- Overall Rules -->
+    <div class="card mb-4 shadow-sm">
+      <div class="card-header bg-primary text-white fw-bold">1. General Class Thresholds</div>
+      <div class="card-body">
+        <div class="row g-3">
+          <div class="col-md-4">
+            <label class="form-label fw-bold">Min. Overall Annual Average (%)</label>
+            {{ form.minimum_overall_average }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-bold">Min. Total Subjects Passed</label>
+            {{ form.minimum_total_subjects_passed }}
+          </div>
+          <div class="col-md-4">
+            <label class="form-label fw-bold">Default Pass Mark for General Subjects (%)</label>
+            {{ form.general_subject_pass_mark }}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Class Subject Checklist -->
+    <div class="card mb-4 shadow-sm">
+      <div class="card-header bg-dark text-white fw-bold">2. Must-Pass / Core Subjects Configuration</div>
+      <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th style="width: 150px;">Must Pass?</th>
+              <th>Subject Name</th>
+              <th>Subject Code</th>
+              <th style="width: 250px;">Min. Required Score (%)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in subject_rows %}
+            <tr>
+              <td>
+                <div class="form-check form-switch">
+                  <input class="form-check-input" type="checkbox" 
+                         name="is_core_{{ item.subject.id }}" 
+                         id="core_{{ item.subject.id }}"
+                         {% if item.is_core %}checked{% endif %}>
+                  <label class="form-check-label" for="core_{{ item.subject.id }}">Core</label>
+                </div>
+              </td>
+              <td class="fw-bold">{{ item.subject.name }}</td>
+              <td><span class="badge bg-secondary">{{ item.subject.code }}</span></td>
+              <td>
+                <input type="number" step="0.01" 
+                       name="pass_mark_{{ item.subject.id }}" 
+                       value="{{ item.pass_mark }}" 
+                       class="form-control form-control-sm">
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="4" class="text-center text-muted p-4">
+                No subjects assigned to {{ class_arm.academic_class.name }} yet.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="text-end mb-5">
+      <button type="submit" class="btn btn-success btn-lg px-5">Save Promotion Criteria</button>
+    </div>
+  </form>
+    
+  </div>
+    
+  </div>
+  
+</div>
+</div>
+{% endblock %}

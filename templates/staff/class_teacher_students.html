@@ -1,0 +1,260 @@
+{% extends "base.html" %}
+
+{% block extra_css %}
+<!-- DataTables Bootstrap 5 CSS -->
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+<style>
+    /* Clean custom styling for DataTables controls */
+    .dataTables_wrapper .dataTables_paginate .paginate_button {
+        padding: 0;
+        margin: 0 2px;
+    }
+    div.dataTables_wrapper div.dataTables_filter input {
+        border-radius: 0.375rem;
+        padding: 0.375rem 0.75rem;
+    }
+    div.dataTables_wrapper div.dataTables_length select {
+        border-radius: 0.375rem;
+        padding: 0.375rem 2rem 0.375rem 0.75rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="fw-bold mb-1">Manage Students</h3>
+            <div class="text-muted">{{ class_arm }}</div>
+        </div>
+
+        <div>
+             <a href="{% url 'staff:teacher_dashboard' %}" class="btn btn-outline-secondary">
+            &larr; Teacher Dashboard
+        </a>
+         <a href="{% url 'attendance:register' class_arm_id=class_teacher_assignment.class_arm.id %}"
+       class="btn btn-outline-primary">
+        <i class="fas fa-calendar-check me-1"></i>
+        Take Attendance
+    </a>
+
+        </div>
+       
+    </div>
+
+    <!-- SUMMARY CARDS -->
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="small text-muted">Total Students</div>
+                    <h2 class="fw-bold mb-0">{{ student_count }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="small text-muted">Boys</div>
+                    <h2 class="fw-bold mb-0">{{ boys_count }}</h2>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-md-4">
+            <div class="card border-0 shadow-sm h-100">
+                <div class="card-body">
+                    <div class="small text-muted">Girls</div>
+                    <h2 class="fw-bold mb-0">{{ girls_count }}</h2>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TODAY'S ATTENDANCE -->
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-body" href="">
+            <div class="d-flex justify-content-between align-items-center">
+                <div>
+                    <h5 class="mb-1">Today's Attendance</h5>
+                    <div class="small text-muted">Attendance recorded for {{ class_arm }}</div>
+                </div>
+                <div class="text-end">
+                    <h3 class="fw-bold mb-0">{{ today_attendance_percentage|floatformat:1 }}%</h3>
+                    <div class="small text-muted">Attendance Rate</div>
+                </div>
+            </div>
+            <div class="progress mt-3" style="height: 8px;">
+                <div class="progress-bar bg-success" role="progressbar" style="width: {{ today_attendance_percentage }}%;"></div>
+
+            </div>
+            <div>
+                
+            </div>
+        </div>
+    </div>
+
+    <!-- STUDENT LIST DATATABLE -->
+    <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white border-0 py-3">
+            <strong>Students in {{ class_arm }}</strong>
+        </div>
+
+        <div class="card-body">
+            <div class="table-responsive">
+                <table id="studentsTable" class="table table-hover align-middle w-100">
+                    <thead class="table-light">
+                        <tr>
+                            <th style="width: 50px;">#</th>
+                            <th>Student</th>
+                            <th>Admission No.</th>
+                            <th>Gender</th>
+                            <th class="text-end" style="width: 120px;">Action</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for student in students %}
+                        <tr>
+                            <td>{{ forloop.counter }}</td>
+                            <td><strong>{{ student.user.get_full_name }}</strong></td>
+                            <td>{{ student.registration_number }}</td>
+                            <td>{{ student.gender }}</td>
+                            <td class="text-end">
+                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#studentModal{{ student.pk }}">
+                                    View Student
+                                </button>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<!-- STUDENT INFO MODALS (Placed outside the table structure for valid DOM HTML) -->
+{% for student in students %}
+<div class="modal fade" id="studentModal{{ student.pk }}" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-centered">
+        <div class="modal-content border-0 shadow">
+            
+            <div class="modal-header border-0">
+                <h5 class="modal-title fw-bold">Student Profile</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+
+            <div class="modal-body pt-0">
+                <!-- PROFILE CARD -->
+                <div class="card border-0 bg-light">
+                    <div class="card-body">
+                        <div class="row align-items-center">
+                            <div class="col-md-3 text-center mb-3 mb-md-0">
+                                {% if student.passport %}
+                                    <img src="{{ student.passport.url }}" alt="{{ student.user.get_full_name }}" class="rounded-circle shadow-sm" style="width: 130px; height: 130px; object-fit: cover;">
+                                {% else %}
+                                    <div class="rounded-circle bg-secondary d-flex align-items-center justify-content-center mx-auto shadow-sm" style="width: 130px; height: 130px;">
+                                        <i class="fas fa-user text-white" style="font-size: 55px;"></i>
+                                    </div>
+                                {% endif %}
+                            </div>
+
+                            <div class="col-md-9">
+                                <h4 class="fw-bold mb-1">{{ student.user.get_full_name }}</h4>
+                                <div class="text-muted mb-3">{{ student.registration_number }}</div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <span class="badge bg-primary">{{ student.academic_class }}</span>
+                                    <span class="badge bg-info text-dark">{{ student.class_arm.name }}</span>
+                                    {% if student.active %}
+                                        <span class="badge bg-success">Active</span>
+                                    {% else %}
+                                        <span class="badge bg-danger">Inactive</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- DETAILS -->
+                <div class="row g-3 mt-3">
+                    <div class="col-md-6">
+                        <div class="small text-muted">Gender</div>
+                        <div class="fw-semibold">{{ student.gender }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="small text-muted">Date of Birth</div>
+                        <div class="fw-semibold">{{ student.date_of_birth }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="small text-muted">Admission Number</div>
+                        <div class="fw-semibold">{{ student.admission_number|default:"—" }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="small text-muted">Admission Date</div>
+                        <div class="fw-semibold">{{ student.admission_date }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="small text-muted">Guardian</div>
+                        <div class="fw-semibold">{{ student.guardian_name }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="small text-muted">Guardian Phone</div>
+                        <div class="fw-semibold">{{ student.guardian_phone }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="small text-muted">Relationship</div>
+                        <div class="fw-semibold">{{ student.guardian_relationship }}</div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="small text-muted">Session</div>
+                        <div class="fw-semibold">{{ student.academic_session }}</div>
+                    </div>
+                    <div class="col-12">
+                        <div class="small text-muted">Address</div>
+                        <div class="fw-semibold">{{ student.address|default:"—" }}</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="modal-footer border-0">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+
+        </div>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}
+
+{% block extra_js %}
+<!-- jQuery and DataTables JavaScript -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+    $(document).ready(function() {
+        $('#studentsTable').DataTable({
+            "responsive": true,
+            "autoWidth": false,
+            "pageLength": 10,
+            "lengthMenu": [[10, 25, 50, -1], [10, 25, 50, "All"]],
+            "columnDefs": [
+                { "orderable": false, "targets": 4 } // Disable sorting on 'Action' column
+            ],
+            "language": {
+                "search": "_INPUT_",
+                "searchPlaceholder": "Search students...",
+                "lengthMenu": "Show _MENU_ entries",
+                "info": "Showing _START_ to _END_ of _TOTAL_ students",
+                "emptyTable": "No active students in this class."
+            }
+        });
+    });
+</script>
+{% endblock %}

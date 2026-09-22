@@ -1,0 +1,52 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="container-fluid">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="fw-bold mb-1">Attendance</h3>
+
+      <div class="text-muted">{{ academic_session }}</div>
+    </div>
+  </div>
+
+  <div class="panel panel-shadow">
+    <div class="panel-header">
+      <strong>Select Class</strong>
+    </div>
+
+    <div class="panel-body">
+      <div class="row">
+        {% for item in class_teachers %}
+
+        <div class="col-md-4 mb-3">
+          <div class="card h-100">
+            <div class="card-body">
+              <h5 class="fw-bold">{{ item.class_arm }}</h5>
+
+              <p class="text-muted mb-3">{{ item.class_arm.academic_class }}</p>
+
+              <a
+                href="{% url 'attendance:register' item.class_arm.id %}"
+                class="btn btn-primary w-100"
+              >
+                Take Attendance
+              </a>
+            </div>
+          </div>
+        </div>
+
+        {% empty %}
+
+        <div class="col-12">
+          <div class="alert alert-warning">
+            No classes assigned to you for this academic session.
+          </div>
+        </div>
+
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,73 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+  <div>
+    <h3 class="dash-title mb-1">Academic Classes</h3>
+
+    <div class="dash-subtitle">{{ academic_session }}</div>
+  </div>
+
+  <div>
+    <a href="{% url 'dashboard' %}" class="btn btn-sm btn-outline-secondary">
+      <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
+    </a>
+    <a
+      href="{% url 'academics:academic_class_create' %}"
+      class="btn btn-primary btn-sm shadow-sm"
+    >
+      <i class="fas fa-plus fa-sm ext-white-50"></i> Add Class
+    </a>
+  </div>
+</div>
+<div class="card">
+  <div class="card-body table-responsive">
+    <table class="table table-bordered table-hover">
+      <thead>
+        <tr>
+          <th>Academic Class</th>
+          <th>Population</th>
+
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for academic_class in academic_classes %}
+
+        <tr>
+          <td>{{ academic_class.name }}</td>
+
+          <td>{{ academic_class.population }}</td>
+
+          <td>
+            {% if academic_class.is_current %}
+            <span class="badge bg-danger">Current</span>
+            {% else %}
+            <span class="badge bg-success">Active</span>
+            {% endif %}
+          </td>
+
+          <td>
+            <a
+              href="{% url 'academics:academic_class_update' academic_class.pk %}"
+              class="btn btn-sm btn-warning"
+            >
+              Edit
+            </a>
+          </td>
+        </tr>
+
+        {% empty %}
+
+        <tr>
+          <td colspan="5" class="text-center">No academic classes found!</td>
+        </tr>
+
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

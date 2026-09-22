@@ -1,0 +1,525 @@
+{% extends "base.html" %} {% block content %}
+
+<!-- =====================================================
+     SCREEN TOOLBAR
+===================================================== -->
+
+<div class="d-flex justify-content-between align-items-start mb-3 no-print">
+  <div>
+    <h4 class="mb-1">{{ result_sheet.teacher_subject.subject }} Score Sheet</h4>
+    <div class="text-muted">{{ result_sheet.teacher_subject.class_arm }}</div>
+    <div class="text-muted">{{ result_sheet.academic_session }}</div>
+    <div class="text-muted">{{ result_sheet.academic_term.name }} Term</div>
+  </div>
+
+  <div>
+    <a
+      href="{% url 'results:dashboard' %}"
+      class="btn btn-outline-forest btn-sm"
+    >
+      <i class="fas fa-arrow-left"></i>
+      Back
+    </a>
+
+    <button
+      type="button"
+      onclick="printResultSheet()"
+      class="btn btn-forest btn-sm"
+    >
+      <i class="fas fa-print"></i>
+      Print / PDF
+    </button>
+  </div>
+</div>
+
+<!-- =====================================================
+     PRINTABLE DOCUMENT
+===================================================== -->
+
+<div id="result-print" class="sheet-frame">
+  <!-- SCHOOL HEADER -->
+  <div class="sheet-header">
+    <div class="sheet-crest">
+      <svg viewBox="0 0 100 100" width="100%" height="100%">
+        <circle
+          cx="50"
+          cy="50"
+          r="46"
+          fill="none"
+          stroke="#c89b3c"
+          stroke-width="3"
+        />
+        <circle
+          cx="50"
+          cy="50"
+          r="38"
+          fill="none"
+          stroke="#e8c874"
+          stroke-width="1"
+        />
+        <path
+          d="M50 20 L56 40 L77 40 L60 52 L66 72 L50 60 L34 72 L40 52 L23 40 L44 40 Z"
+          fill="#e8c874"
+        />
+      </svg>
+    </div>
+    <!-- Swap for {{ school.name }} / {{ school.address }} once a school-settings model exists -->
+    <h2>SCHOOL NAME</h2>
+    <div class="sheet-address">SCHOOL ADDRESS / CONTACT INFORMATION</div>
+    <h4>Subject Score Sheet</h4>
+  </div>
+
+  <!-- RESULT META STRIP -->
+  <div class="sheet-meta">
+    <div class="meta-item">
+      <span class="label">Subject</span>
+      <span class="value">{{ result_sheet.teacher_subject.subject }}</span>
+    </div>
+    <div class="meta-item">
+      <span class="label">Class</span>
+      <span class="value"
+        >{{ result_sheet.teacher_subject.academic_class }}</span
+      >
+    </div>
+    <div class="meta-item">
+      <span class="label">Arm</span>
+      <span class="value">{{ result_sheet.teacher_subject.class_arm }}</span>
+    </div>
+    <div class="meta-item">
+      <span class="label">Session</span>
+      <span class="value">{{ result_sheet.academic_session }}</span>
+    </div>
+    <div class="meta-item">
+      <span class="label">Term</span>
+      <span class="value">{{ result_sheet.academic_term.name }}</span>
+    </div>
+    <div class="meta-item">
+      <span class="label">Teacher</span>
+      <span class="value"
+        >{{ result_sheet.teacher_subject.teacher.user.get_full_name }}</span
+      >
+    </div>
+  </div>
+
+  <!-- SCORE TABLE -->
+  <div class="table-scroll">
+    <table class="score-table">
+      <thead>
+        <tr>
+          <th rowspan="2" class="sn">S/N</th>
+          <th rowspan="2" class="student-name">Student Name</th>
+          <th rowspan="2" class="admission">Admission No.</th>
+          <th rowspan="2" class="sex">Sex</th>
+          {% for assessment in assessments %}
+          <th class="assessment">{{ assessment.name|upper }}</th>
+          {% endfor %}
+          <th rowspan="2" class="total">Total<br /><small>/ 100</small></th>
+        </tr>
+        <tr>
+          {% for assessment in assessments %}
+          <th class="maximum">/ {{ assessment.score }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for row in result_rows %}
+        <tr
+          class="{% if row.total >= 65 %}tier-excellent{% elif row.total >= 50 %}tier-credit{% elif row.total >= 40 %}tier-pass{% else %}tier-fail{% endif %}"
+        >
+          <td class="sn">{{ forloop.counter }}</td>
+          <td class="student-name">
+            {{ row.student_subject.student.user.get_full_name }}
+          </td>
+          <td class="admission">
+            {{ row.student_subject.student.registration_number }}
+          </td>
+          <td class="sex">
+            {{ row.student_subject.student.get_gender_display }}
+          </td>
+          {% for cell in row.cells %}
+          <td class="score">
+            {% if cell.score != None %}{{ cell.score }}{% else %}&mdash;{% endif
+            %}
+          </td>
+          {% endfor %}
+          <td class="total">{{ row.total|floatformat:2 }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="20" class="empty-row">No students found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="legend no-print">
+    <span><i style="background: #1b7a43"></i> 65+ Excellent/V.Good</span>
+    <span><i style="background: #c89b3c"></i> 50–64 Credit</span>
+    <span><i style="background: #b8722e"></i> 40–49 Pass</span>
+    <span><i style="background: #a63d2f"></i> Below 40 &mdash; at risk</span>
+  </div>
+
+  <!-- SIGNATURES -->
+  <div class="signature-section">
+    <div class="sign-block">
+      <div class="sign-line"></div>
+      <div class="sign-label">Teacher's Signature</div>
+    </div>
+    <div class="sign-block">
+      <div class="sign-line"></div>
+      <div class="sign-label">Date</div>
+    </div>
+  </div>
+</div>
+
+<!-- =====================================================
+     STYLES
+===================================================== -->
+
+<style>
+  @import url("https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap");
+
+  :root {
+    --forest: #1b4332;
+    --forest-deep: #0e2417;
+    --gold: #c89b3c;
+    --paper-line: #e7e1d2;
+    --tier-excellent: #1b7a43;
+    --tier-credit: #c89b3c;
+    --tier-pass: #b8722e;
+    --tier-fail: #a63d2f;
+  }
+
+  .btn-forest {
+    background: var(--forest);
+    border-color: var(--forest);
+    color: #fff;
+  }
+  .btn-forest:hover {
+    background: var(--forest-deep);
+    border-color: var(--forest-deep);
+    color: #fff;
+  }
+  .btn-outline-forest {
+    border-color: var(--forest);
+    color: var(--forest);
+    background: #fff;
+  }
+  .btn-outline-forest:hover {
+    background: var(--forest);
+    color: #fff;
+  }
+
+  /* =================================================
+       SCREEN FRAME
+    ================================================= */
+  .sheet-frame {
+    background: #fff;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 1.75rem 2rem 2.25rem;
+    border-top: 5px solid var(--forest);
+    box-shadow: 0 12px 30px rgba(14, 36, 23, 0.12);
+    font-family: "Public Sans", sans-serif;
+    color: var(--forest-deep);
+  }
+
+  .sheet-header {
+    text-align: center;
+    margin-bottom: 1rem;
+  }
+  .sheet-crest {
+    width: 52px;
+    height: 52px;
+    margin: 0 auto 0.35rem;
+  }
+  .sheet-header h2 {
+    margin: 0;
+    font-family: "Fraunces", serif;
+    font-weight: 700;
+    font-size: 1.4rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    color: var(--forest);
+  }
+  .sheet-address {
+    font-size: 0.72rem;
+    color: #7a7263;
+    margin-top: 0.15rem;
+  }
+  .sheet-header h4 {
+    margin: 0.5rem 0 0;
+    font-family: "Fraunces", serif;
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: var(--forest-deep);
+    border-top: 1px solid var(--paper-line);
+    border-bottom: 1px solid var(--paper-line);
+    padding: 0.35rem 0;
+    display: inline-block;
+  }
+
+  /* =================================================
+       META STRIP
+    ================================================= */
+  .sheet-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.4rem;
+    background: #fbf9f3;
+    border: 1px solid var(--paper-line);
+    padding: 0.75rem 1.1rem;
+    margin-bottom: 1.25rem;
+  }
+  .meta-item {
+    display: flex;
+    flex-direction: column;
+    min-width: 110px;
+  }
+  .meta-item .label {
+    font-size: 0.62rem;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+    color: #7a7263;
+  }
+  .meta-item .value {
+    font-weight: 600;
+    font-size: 0.88rem;
+    color: var(--forest-deep);
+  }
+
+  /* =================================================
+       SCORE TABLE
+    ================================================= */
+  .table-scroll {
+    overflow-x: auto;
+  }
+  .score-table {
+    width: 100%;
+    min-width: 720px;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+  }
+  .score-table th,
+  .score-table td {
+    border: 1px solid var(--paper-line);
+    padding: 0.45rem 0.4rem;
+    text-align: center;
+    vertical-align: middle;
+  }
+  .score-table thead th {
+    background: var(--forest);
+    color: #fff;
+    font-weight: 600;
+    font-size: 0.68rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    border-color: var(--forest-deep);
+  }
+  .score-table thead tr:first-child th {
+    position: sticky;
+    top: 0;
+  }
+  .maximum {
+    font-size: 0.68rem;
+    font-weight: 400;
+    color: #e8dfc4;
+    background: var(--forest);
+  }
+
+  .score-table .sn {
+    width: 4%;
+  }
+  .score-table .student-name {
+    width: 24%;
+    text-align: left;
+    font-weight: 600;
+    position: relative;
+    padding-left: 0.9rem;
+  }
+  .score-table .student-name::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.3rem;
+    bottom: 0.3rem;
+    width: 4px;
+    background: var(--tier-color, var(--paper-line));
+  }
+  tr.tier-excellent .student-name {
+    --tier-color: var(--tier-excellent);
+  }
+  tr.tier-credit .student-name {
+    --tier-color: var(--tier-credit);
+  }
+  tr.tier-pass .student-name {
+    --tier-color: var(--tier-pass);
+  }
+  tr.tier-fail .student-name {
+    --tier-color: var(--tier-fail);
+  }
+
+  .score-table .admission,
+  .score-table .score {
+    font-family: "JetBrains Mono", monospace;
+  }
+  .score-table .sex {
+    width: 6%;
+  }
+  .score-table .total {
+    width: 8%;
+    font-family: "JetBrains Mono", monospace;
+    font-weight: 700;
+  }
+  tr.tier-excellent .total {
+    color: var(--tier-excellent);
+  }
+  tr.tier-credit .total {
+    color: var(--tier-credit);
+  }
+  tr.tier-pass .total {
+    color: var(--tier-pass);
+  }
+  tr.tier-fail .total {
+    color: var(--tier-fail);
+  }
+
+  .score-table tbody tr:nth-child(even) {
+    background: #fbf9f3;
+  }
+  .empty-row {
+    padding: 20px !important;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem;
+    font-size: 0.68rem;
+    color: #7a7263;
+    margin-top: 0.6rem;
+  }
+  .legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+  }
+  .legend i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  /* =================================================
+       SIGNATURES
+    ================================================= */
+  .signature-section {
+    display: flex;
+    gap: 3rem;
+    margin-top: 2rem;
+  }
+  .sign-block {
+    flex: 1;
+    max-width: 260px;
+  }
+  .sign-line {
+    border-bottom: 1px solid var(--forest-deep);
+    height: 1.8rem;
+  }
+  .sign-label {
+    font-size: 0.68rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: #7a7263;
+    margin-top: 0.25rem;
+  }
+
+  /* =================================================
+       PRINT
+    ================================================= */
+  @media print {
+    @page {
+      size: A4 landscape;
+      margin: 10mm;
+    }
+
+    html,
+    body {
+      width: 100%;
+      margin: 0;
+      padding: 0;
+      background: #fff !important;
+    }
+
+    body * {
+      visibility: hidden;
+    }
+    #result-print,
+    #result-print * {
+      visibility: visible;
+    }
+    #result-print {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      max-width: none;
+      margin: 0;
+      padding: 0;
+      border-top: none;
+      box-shadow: none;
+    }
+
+    .table-scroll {
+      overflow: visible;
+    }
+    .score-table {
+      min-width: 0;
+      font-size: 8.5pt;
+    }
+    .score-table th,
+    .score-table td {
+      padding: 3px 3px;
+    }
+    .score-table thead tr:first-child th {
+      position: static;
+    }
+    .score-table thead {
+      display: table-header-group;
+    }
+    .score-table tr {
+      page-break-inside: avoid;
+    }
+
+    .sheet-header h2 {
+      font-size: 14pt;
+    }
+    .sheet-address {
+      font-size: 7pt;
+    }
+    .sheet-meta {
+      font-size: 8pt;
+      padding: 0.4rem 0.7rem;
+      margin-bottom: 0.6rem;
+    }
+    .signature-section {
+      margin-top: 16px;
+      font-size: 8pt;
+    }
+  }
+</style>
+
+<!-- =====================================================
+     PRINT JAVASCRIPT
+===================================================== -->
+
+<script>
+  function printResultSheet() {
+    window.print();
+  }
+</script>
+
+{% endblock %}

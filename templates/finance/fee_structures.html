@@ -1,0 +1,101 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="container-fluid">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="fw-bold mb-1">Fee Structures</h3>
+
+      <p class="text-muted mb-0">{{ academic_session }}</p>
+    </div>
+    <div class="d-flex justify-content-between align-items-center mb-4">
+      <div class="d-flex gap-2">
+        <a
+          href="{% url 'finance:dashboard' %}"
+          class="btn btn-outline-secondary"
+        >
+          ← Back to Dashboard
+        </a>
+
+        {% if not from_student %}
+        <a
+          href="{% url 'finance:create_fee_structure' %}"
+          class="btn btn-primary"
+        >
+          <i class="fas fa-plus me-1"></i>
+          Create Fee Structure
+        </a>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="card shadow">
+    <div class="card-header">
+      <strong>Fee Structures</strong>
+    </div>
+
+    <div class="card-body">
+      <div class="table-responsive">
+        <table class="table table-bordered table-hover">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Name</th>
+              <th>Class</th>
+              <th>Term</th>
+              <th>Total</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {% for structure in fee_structures %}
+
+            <tr>
+              <td>{{ forloop.counter }}</td>
+
+              <td>
+                <strong> {{ structure.name }} </strong>
+              </td>
+
+              <td>{{ structure.academic_class }}</td>
+
+              <td>{{ structure.academic_term.name }}</td>
+
+              <td>₦{{ structure.total_amount|default:"0"|floatformat:2 }}</td>
+
+              <td>
+                {% if structure.active %}
+                <span class="badge badge-success"> Active </span>
+                {% else %}
+                <span class="badge badge-secondary"> Inactive </span>
+                {% endif %}
+              </td>
+
+              <td>
+                <a
+                  href="{% url 'finance:fee_structure_detail' fee_structure_id=structure.id %}{% if from_student %}?from=student{% endif %}"
+                >
+                  View Details
+                </a>
+              </td>
+            </tr>
+
+            {% empty %}
+
+            <tr>
+              <td colspan="7" class="text-center py-4">
+                No fee structures found.
+              </td>
+            </tr>
+
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Report Cards - {{ class_arm.academic_class.name }} {{ class_arm.name }}</title>
+<style>
+  @page { size: a4 portrait; margin: 8mm; }
+
+  body { font-family: Helvetica, Arial, sans-serif; font-size: 8pt; color: #0f172a; }
+
+  table { width: 100%; border-collapse: collapse; }
+
+  th, td {
+    border: 0.5pt solid #cbd5e1;
+    padding: 2pt 3pt;
+    text-align: center;
+    vertical-align: middle;
+    font-size: 8pt;
+  }
+
+  th { background-color: #f1f5f9; font-weight: bold; font-size: 7.5pt; }
+
+  /* layout-only cells (no borders) */
+  td.lay { border: 0; padding: 0; vertical-align: middle; }
+  td.lay-top { border: 0; padding: 0 3pt 0 0; vertical-align: top; }
+  td.lay-top-last { border: 0; padding: 0; vertical-align: top; }
+
+  .left { text-align: left; }
+  .bold { font-weight: bold; }
+  .muted { color: #64748b; }
+
+  th.hdr, td.hdr {
+    background-color: #1e3a8a;
+    color: #ffffff;
+    font-weight: bold;
+    font-size: 7.5pt;
+  }
+
+  td.banner {
+    background-color: #1e3a8a;
+    color: #ffffff;
+    font-weight: bold;
+    font-size: 10pt;
+    text-align: center;
+    padding: 4pt 3pt;
+    border: 0;
+  }
+
+  .school { font-size: 16pt; font-weight: bold; text-align: center; }
+  .school-sub { font-size: 7.5pt; color: #475569; text-align: center; }
+
+  .gap { font-size: 3pt; line-height: 3pt; height: 3pt; }
+
+  .key { font-size: 6.5pt; color: #475569; }
+
+  td.remark { height: 62pt; vertical-align: top; text-align: left; padding: 3pt 4pt; }
+  .lab { color: #1e3a8a; font-weight: bold; }
+
+  .sig {
+    border-top: 0.5pt dashed #64748b;
+    margin-left: 12%;
+    width: 75%;
+    text-align: center;
+    font-size: 6.5pt;
+    color: #64748b;
+    padding-top: 1pt;
+  }
+
+  tr.summary td { background-color: #f8fafc; font-weight: bold; }
+</style>
+</head>
+<body>
+
+{% for data in students_data %}
+{% with student=data.student %}
+
+  <!-- ===== School header ===== -->
+  <table cellspacing="0">
+    <tr>
+      <td class="lay" width="15%" align="center">
+  {% if school_info.logo_uri %}
+    
+    <img src="{{ school_info.logo.uri }}" alt="School Logo" style="max-height: 55px;">
+  {% else %}
+    <h3>No LOGO found!!</h3>
+  {% endif %}
+</td>
+
+
+
+      <td class="lay" width="70%">
+        <div class="school">{{ school_info.name }}</div>
+        <div class="school-sub">
+          {{ school_info.address }}<br/>
+          {% if school_info.phone %}Tel: {{ school_info.phone }}{% endif %}{% if school_info.phone and school_info.email %} | {% endif %}{% if school_info.email %}Email: {{ school_info.email }}{% endif %}
+          {% if school_info.motto %}<br/><i>{{ school_info.motto }}</i>{% endif %}
+        </div>
+      </td>
+     <td class="lay" width="15%" align="center">
+  {% if data.passport %}
+    <img src="{{ data.passport.url }}" width="44" height="50" />
+  {% else %}
+    <h3>No photo</h3>
+  {% endif %}
+</td>
+
+
+{% if student.passport %}
+                <img src="{{ student.passport.url }}" alt="Student Photo" class="border rounded" style="width: 50px; height: 55px; object-fit: cover;">
+            {% elif student.user.profile_picture %}
+                <img src="{{ student.user.profile_picture.url }}" alt="Student Photo" class="border rounded" style="width: 50px; height: 55px; object-fit: cover;">
+            {% else %}
+                <div class="border rounded bg-light d-flex align-items-center justify-content-center" style="width: 50px; height: 55px; margin: auto; font-size: 8px; font-weight: bold;">
+                    PHOTO
+                </div>
+            {% endif %}
+    </tr>
+  </table>
+
+  <div class="gap">&nbsp;</div>
+
+  <!-- ===== Banner ===== -->
+  <table cellspacing="0">
+    <tr>
+      <td class="banner">{{ student.user.get_full_name|upper }} - {{ session.name }} {{ term.name|upper }} TERM STUDENT REPORT</td>
+    </tr>
+  </table>
+
+  <div class="gap">&nbsp;</div>
+
+  <!-- ===== Bio data ===== -->
+  <table cellspacing="0">
+    <tr>
+      <th class="left" width="14%">SURNAME:</th>
+      <td class="left bold" width="19%">{{ student.user.last_name|upper }}</td>
+      <th class="left" width="14%">OTHER NAMES:</th>
+      <td class="left bold" width="19%">{{ student.user.first_name|upper }} {{ student.middle_name|default:""|upper }}</td>
+      <th class="left" width="12%">CLASS:</th>
+      <td class="left bold" width="22%">{{ student.class_arm.academic_class.name }} {{ student.class_arm.name }}</td>
+    </tr>
+    <tr>
+      <th class="left">ADMISSION NO:</th>
+      <td class="left">{{ student.registration_number|default:"N/A" }}</td>
+      <th class="left">GENDER:</th>
+      <td class="left">{{ student.gender|default:"N/A"|upper }}</td>
+      <th class="left">SESSION:</th>
+      <td class="left">{{ session.name }}</td>
+    </tr>
+    <tr>
+      <th class="left">STUDENT TYPE:</th>
+      <td class="left">{{ student.student_type|default:"Day" }}</td>
+      <th class="left">CLASS SIZE:</th>
+      <td class="left">{{ class_population }}</td>
+      <th class="left">NEXT TERM:</th>
+      <td class="left">{{ next_term_begins|default:"TBA" }}</td>
+    </tr>
+  </table>
+
+  <div class="gap">&nbsp;</div>
+
+  <!-- ===== Academic performance ===== -->
+  <table cellspacing="0">
+    <thead>
+      <tr>
+        <th width="5%">S/N</th>
+        <th class="left" width="30%">SUBJECT</th>
+        {% for asm in assessments %}
+          <th>{{ asm.name|upper }}<br/>({{ asm.score }})</th>
+        {% endfor %}
+        <th width="9%">TOTAL<br/>({{ max_total }})</th>
+        <th width="8%">GRADE</th>
+        <th class="left" width="16%">REMARKS</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in data.report_rows %}
+      <tr>
+        <td>{{ forloop.counter }}</td>
+        <td class="left bold">{{ row.subject.name|upper }}</td>
+        {% for cell in row.cells %}
+          <td>{% if cell.score == "-" %}-{% else %}{{ cell.score|floatformat:"-2" }}{% endif %}</td>
+        {% endfor %}
+        <td class="bold">{{ row.total|floatformat:"-2" }}</td>
+        <td class="bold">{{ row.grade }}</td>
+        <td class="left">{{ row.remark }}</td>
+      </tr>
+      {% empty %}
+      <tr>
+        <td colspan="{{ assessments|length|add:5 }}" class="muted">No result records found for this term.</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="gap">&nbsp;</div>
+
+  <!-- ===== Summary ===== -->
+  <table cellspacing="0">
+    <tr class="summary">
+      <td class="left" width="25%">SUBJECTS TAKEN: {{ data.subject_count }}</td>
+      <td class="left" width="25%">OVERALL TOTAL: {{ data.overall_total|floatformat:"-2" }}</td>
+      <td width="25%">AVERAGE: {{ data.overall_average|floatformat:"-2" }}%</td>
+      <td width="25%">POSITION: {{ data.student_position }} / {{ class_population }}</td>
+    </tr>
+  </table>
+
+  <div class="gap">&nbsp;</div>
+
+  <!-- ===== Attendance, domains, grading key ===== -->
+  <table cellspacing="0">
+    <tr>
+      <!-- Attendance -->
+      <td class="lay-top" width="15%">
+        <table cellspacing="0">
+          <tr><th class="hdr" colspan="3">ATTENDANCE</th></tr>
+          <tr><th>DAYS</th><th>PRES</th><th>ABS</th></tr>
+          <tr>
+            <td>{{ data.school_days|default:"0" }}</td>
+            <td>{{ data.days_present|default:"0" }}</td>
+            <td>{{ data.days_absent|default:"0" }}</td>
+          </tr>
+        </table>
+      </td>
+
+      <!-- Affective -->
+      <td class="lay-top" width="27%">
+        <table cellspacing="0">
+          <tr><th class="hdr" colspan="2">AFFECTIVE DOMAIN</th></tr>
+          <tr><th class="left">TRAIT</th><th width="22%">RATING</th></tr>
+          {% for item in data.affective_ratings %}
+          <tr>
+            <td class="left">{{ item.name }}</td>
+            <td class="bold">{{ item.rating|default:"-" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="2" class="muted">No ratings recorded</td></tr>
+          {% endfor %}
+        </table>
+      </td>
+
+      <!-- Psychomotor -->
+      <td class="lay-top" width="27%">
+        <table cellspacing="0">
+          <tr><th class="hdr" colspan="2">PSYCHOMOTOR DOMAIN</th></tr>
+          <tr><th class="left">SKILL</th><th width="22%">RATING</th></tr>
+          {% for item in data.psychomotor_ratings %}
+          <tr>
+            <td class="left">{{ item.name }}</td>
+            <td class="bold">{{ item.rating|default:"-" }}</td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="2" class="muted">No ratings recorded</td></tr>
+          {% endfor %}
+        </table>
+      </td>
+
+      <!-- Grading key -->
+      <td class="lay-top-last" width="31%">
+        <table cellspacing="0">
+          <tr><th class="hdr" colspan="3">GRADING SCALE</th></tr>
+          <tr><th>SCORE</th><th>GRADE</th><th>REMARK</th></tr>
+          <tr><td>70 - 100</td><td>A</td><td>Distinction</td></tr>
+          <tr><td>60 - 69</td><td>B</td><td>Very Good</td></tr>
+          <tr><td>50 - 59</td><td>C</td><td>Credit</td></tr>
+          <tr><td>45 - 49</td><td>D</td><td>Pass</td></tr>
+          <tr><td>40 - 44</td><td>E</td><td>Pass</td></tr>
+          <tr><td>0 - 39</td><td>F</td><td>Fail</td></tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+
+  <div class="key">Domain rating key: 5 Excellent &nbsp;|&nbsp; 4 Very Good &nbsp;|&nbsp; 3 Good &nbsp;|&nbsp; 2 Fair &nbsp;|&nbsp; 1 Poor</div>
+
+  <div class="gap">&nbsp;</div>
+
+  <!-- ===== Remarks and signatures ===== -->
+  <table cellspacing="0">
+    <tr>
+      <td class="remark" width="50%">
+        <span class="lab">Class Teacher's Remark:</span><br/>
+        {{ data.teacher_remark }}
+        <br/><br/><br/>
+        <div class="sig">Class Teacher Signature &amp; Date</div>
+      </td>
+      <td class="remark" width="50%">
+        <span class="lab">Principal's Remark:</span><br/>
+        &nbsp;
+        <br/><br/><br/>
+        <div class="sig">Principal Signature &amp; Stamp</div>
+      </td>
+    </tr>
+  </table>
+
+  {% if not forloop.last %}<pdf:nextpage />{% endif %}
+
+{% endwith %}
+{% endfor %}
+
+</body>
+</html>

@@ -1,0 +1,578 @@
+<!-- includes/scripts.html file -->
+{% load static %}
+
+<!--   Core JS Files   -->
+<script src="{% static 'assets/js/core/jquery-3.7.1.min.js' %}"></script>
+<script src="{% static 'assets/js/core/popper.min.js' %}"></script>
+<script src="{% static 'assets/js/core/bootstrap.min.js' %}"></script>
+
+<!-- jQuery Scrollbar -->
+<script src="{% static 'assets/js/plugin/jquery-scrollbar/jquery.scrollbar.min.js' %}"></script>
+
+<!-- Chart JS -->
+<script src="{% static 'assets/js/plugin/chart.js/chart.min.js' %}"></script>
+
+<!-- jQuery Sparkline -->
+<script src="{% static 'assets/js/plugin/jquery.sparkline/jquery.sparkline.min.js' %}"></script>
+
+<!-- Chart Circle -->
+<script src="{% static 'assets/js/plugin/chart-circle/circles.min.js' %}"></script>
+
+<!-- Datatables -->
+<script src="{% static 'assets/js/plugin/datatables/datatables.min.js' %}"></script>
+
+<!-- Bootstrap Notify -->
+<script src="{% static 'assets/js/plugin/bootstrap-notify/bootstrap-notify.min.js' %}"></script>
+
+<!-- jQuery Vector Maps -->
+<script src="{% static 'assets/js/plugin/jsvectormap/jsvectormap.min.js' %}"></script>
+<script src="{% static 'assets/js/plugin/jsvectormap/world.js' %}"></script>
+
+<!-- Google Maps Plugin -->
+<script src="{% static 'assets/js/plugin/gmaps/gmaps.js' %}"></script>
+
+<!-- Sweet Alert -->
+<script src="{% static 'assets/js/plugin/sweetalert/sweetalert.min.js' %}"></script>
+
+<!-- Kaiadmin JS -->
+<script src="{% static 'assets/js/kaiadmin.min.js' %}"></script>
+<script>
+  $(function () {
+    if ($("#basic-datatables").length) {
+      $("#basic-datatables").DataTable();
+    }
+
+    if ($("#multi-filter-select").length) {
+      $("#multi-filter-select").DataTable({
+        pageLength: 10,
+      });
+    }
+
+    if ($("#add-row").length) {
+      $("#add-row").DataTable({
+        pageLength: 10,
+      });
+    }
+  });
+
+  $(document).on("click", ".clickable-row", function () {
+    window.location = $(this).data("href");
+  });
+
+  $(document).ready(function () {
+    $("#dataTable").DataTable({
+      responsive: true,
+      pageLength: 10,
+    });
+
+    $(".clickable-row").click(function () {
+      window.location = $(this).data("href");
+    });
+  });
+  document.addEventListener("DOMContentLoaded", function () {
+    new DataTable("#resultsTable", {
+      responsive: true,
+      pageLength: 10,
+      lengthMenu: [10, 25, 50, 100],
+      ordering: true,
+      searching: true,
+      info: true,
+    });
+  });
+</script>
+
+<script>
+  $(document).ready(function () {
+    $("#resultsTable").DataTable({
+      responsive: true,
+      pageLength: 10,
+      ordering: true,
+      searching: true,
+      lengthChange: true,
+      info: true,
+      language: {
+        search: "Search results:",
+      },
+    });
+  });
+</script>
+
+<script>
+  $(document).ready(function () {
+    $("#classResultsTable").DataTable({
+      pageLength: 25,
+      ordering: true,
+      searching: true,
+      responsive: true,
+    });
+  });
+</script>
+<script>
+  $(document).ready(function () {
+    $("#outstandingFeesTable").DataTable({
+      pageLength: 25,
+      lengthMenu: [
+        [10, 25, 50, 100, -1],
+        [10, 25, 50, 100, "All"],
+      ],
+      responsive: true,
+      order: [[1, "asc"]],
+    });
+  });
+</script>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const selectAll = document.getElementById("selectAll");
+
+    const checkboxes = document.querySelectorAll(".sheet-checkbox");
+
+    const bulkActionBar = document.getElementById("bulkActionBar");
+
+    const selectedCount = document.getElementById("selectedCount");
+
+    function updateBulkBar() {
+      const selected = document.querySelectorAll(".sheet-checkbox:checked");
+
+      const count = selected.length;
+
+      selectedCount.textContent = count;
+
+      if (count > 0) {
+        bulkActionBar.style.setProperty("display", "flex", "important");
+      } else {
+        bulkActionBar.style.setProperty("display", "none", "important");
+      }
+    }
+
+    /* SELECT ALL */
+
+    selectAll.addEventListener("change", function () {
+      checkboxes.forEach(function (checkbox) {
+        checkbox.checked = selectAll.checked;
+      });
+
+      updateBulkBar();
+    });
+
+    /* INDIVIDUAL CHECKBOXES */
+
+    checkboxes.forEach(function (checkbox) {
+      checkbox.addEventListener("change", function () {
+        const checked = document.querySelectorAll(
+          ".sheet-checkbox:checked",
+        ).length;
+
+        selectAll.checked = checked === checkboxes.length;
+
+        selectAll.indeterminate = checked > 0 && checked < checkboxes.length;
+
+        updateBulkBar();
+      });
+    });
+  });
+</script>
+
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+
+    // -----------------------------
+    // STUDENT POPULATION BY CLASS
+    // -----------------------------
+
+    const studentPopulationCanvas =
+      document.getElementById("studentPopulationChart");
+
+    if (studentPopulationCanvas) {
+
+      const classLabels =
+        {{ class_chart_labels|safe }};
+
+      const classData =
+        {{ class_chart_data|safe }};
+
+      new Chart(studentPopulationCanvas, {
+        type: "bar",
+
+        data: {
+          labels: classLabels,
+
+          datasets: [
+              {
+                label: "Students",
+                data: classData,
+
+                backgroundColor: "rgba(59, 130, 246, 0.75)",
+                borderColor: "rgba(59, 130, 246, 1)",
+
+                borderWidth: 1,
+                borderRadius: 6,
+
+                barPercentage: 0.65,
+                categoryPercentage: 0.7
+              }
+            ]
+        },
+
+        options: {
+
+          responsive: true,
+
+          maintainAspectRatio: false,
+
+          plugins: {
+
+            legend: {
+              display: false
+            },
+
+            tooltip: {
+              callbacks: {
+                label: function (context) {
+                  return " Students: " + context.raw;
+                }
+              }
+            }
+
+          },
+
+          scales: {
+
+            y: {
+              beginAtZero: true,
+
+              ticks: {
+                precision: 0
+              },
+
+              grid: {
+                drawBorder: false
+              }
+            },
+
+            x: {
+              grid: {
+                display: false
+              }
+            }
+
+          }
+
+        }
+
+      });
+    }
+
+
+    // -----------------------------
+    // STUDENT DISTRIBUTION BY ARM
+    // -----------------------------
+
+    const classArmCanvas =
+      document.getElementById("classArmChart");
+
+    if (classArmCanvas) {
+
+      const armLabels =
+        {{ class_arm_chart_labels|safe }};
+
+      const armData =
+        {{ class_arm_chart_data|safe }};
+
+      new Chart(classArmCanvas, {
+
+        type: "doughnut",
+
+        data: {
+
+          labels: armLabels,
+
+      datasets: [
+    {
+      data: armData,
+
+      backgroundColor: [
+        "#1572E8",
+        "#48ABF7",
+        "#31CE36",
+        "#6861CE",
+        "#FFAD46",
+        "#F25961",
+        "#1ABC9C",
+        "#6C757D"
+      ],
+
+      borderColor: "#ffffff",
+      borderWidth: 2
+    }
+  ]
+
+        },
+
+        options: {
+
+          responsive: true,
+
+          maintainAspectRatio: false,
+
+          cutout: "65%",
+
+          plugins: {
+
+            legend: {
+              position: "bottom",
+
+              labels: {
+                usePointStyle: true,
+
+                padding: 15
+              }
+            }
+
+          }
+
+        }
+
+      });
+
+    }
+
+  });
+</script>
+
+<script type="text/javascript">
+    // -----------------------------
+  // FINANCE OVERVIEW
+  // -----------------------------
+
+  const financeCanvas =
+    document.getElementById("financeOverviewChart");
+
+  if (financeCanvas) {
+
+    const financeLabels = [
+      "Total Invoiced",
+      "Total Collected",
+      "Outstanding"
+    ];
+
+    const financeData = [
+      {{ total_invoiced }},
+      {{ total_collected }},
+      {{ total_outstanding }}
+    ];
+
+    new Chart(financeCanvas, {
+
+      type: "bar",
+
+      data: {
+
+        labels: financeLabels,
+
+        datasets: [
+          {
+            label: "Amount",
+
+            data: financeData,
+
+            backgroundColor: [
+              "rgba(21, 114, 232, 0.75)",
+              "rgba(49, 206, 54, 0.75)",
+              "rgba(242, 89, 97, 0.75)"
+            ],
+
+            borderColor: [
+              "rgba(21, 114, 232, 1)",
+              "rgba(49, 206, 54, 1)",
+              "rgba(242, 89, 97, 1)"
+            ],
+
+            borderWidth: 1,
+
+            borderRadius: 7,
+
+            barPercentage: 0.55,
+
+            categoryPercentage: 0.65
+          }
+        ]
+
+      },
+
+      options: {
+
+        responsive: true,
+
+        maintainAspectRatio: false,
+
+        plugins: {
+
+          legend: {
+            display: false
+          },
+
+          tooltip: {
+
+            callbacks: {
+
+              label: function (context) {
+
+                return " ₦" +
+                  Number(context.raw).toLocaleString(
+                    "en-NG",
+                    {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2
+                    }
+                  );
+
+              }
+
+            }
+
+          }
+
+        },
+
+        scales: {
+
+          y: {
+
+            beginAtZero: true,
+
+            ticks: {
+
+              callback: function (value) {
+
+                return "₦" +
+                  Number(value).toLocaleString(
+                    "en-NG",
+                    {
+                      notation: "compact",
+                      maximumFractionDigits: 1
+                    }
+                  );
+
+              }
+
+            },
+
+            grid: {
+              drawBorder: false
+            }
+
+          },
+
+          x: {
+
+            grid: {
+              display: false
+            }
+
+          }
+
+        }
+
+      }
+
+    });
+
+  }
+
+  // -----------------------------
+  // INVOICE STATUS
+  // -----------------------------
+
+  const invoiceStatusCanvas =
+    document.getElementById("invoiceStatusChart");
+
+  if (invoiceStatusCanvas) {
+
+    const invoiceStatusLabels = [
+      "Paid",
+      "Partially Paid",
+      "Unpaid"
+    ];
+
+    const invoiceStatusData = [
+      {{ paid_invoices }},
+      {{ partial_invoices }},
+      {{ unpaid_invoices }}
+    ];
+
+    new Chart(invoiceStatusCanvas, {
+
+      type: "doughnut",
+
+      data: {
+
+        labels: invoiceStatusLabels,
+
+        datasets: [
+          {
+            data: invoiceStatusData,
+
+            backgroundColor: [
+              "#31CE36",
+              "#FFAD46",
+              "#F25961"
+            ],
+
+            borderColor: "#ffffff",
+
+            borderWidth: 3
+          }
+        ]
+
+      },
+
+      options: {
+
+        responsive: true,
+
+        maintainAspectRatio: false,
+
+        cutout: "65%",
+
+        plugins: {
+
+          legend: {
+
+            position: "bottom",
+
+            labels: {
+
+              usePointStyle: true,
+
+              padding: 18
+
+            }
+
+          },
+
+          tooltip: {
+
+            callbacks: {
+
+              label: function (context) {
+
+                return " " +
+                  context.label +
+                  ": " +
+                  context.raw;
+
+              }
+
+            }
+
+          }
+
+        }
+
+      }
+
+    });
+
+  }
+</script>

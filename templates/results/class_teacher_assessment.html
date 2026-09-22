@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+
+{% block extra_css %}
+<!-- DataTables CSS -->
+<link rel="stylesheet" href="https://cdn.datatables.net/1.13.6/css/dataTables.bootstrap5.min.css">
+{% endblock %}
+
+{% block content %}
+
+<div class="container-fluid py-3">
+
+    <!-- HEADER -->
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="fw-bold mb-1">
+                Class Assessment
+            </h3>
+            <div class="text-muted">
+                {{ class_arm }} · {{ academic_session }} · {{ selected_term.name }} Term
+            </div>
+        </div>
+
+        <a href="{% url 'staff:teacher_dashboard' %}" class="btn btn-outline-secondary">
+            <i class="fas fa-arrow-left me-1"></i> Back
+        </a>
+    </div>
+
+    <!-- TABS NAVIGATION -->
+    <ul class="nav nav-tabs nav-fill mb-4" id="assessmentTabs" role="tablist">
+        <li class="nav-item" role="presentation">
+            <button class="nav-link active fw-semibold" id="comments-tab" data-bs-toggle="tab" data-bs-target="#comments-pane" type="button" role="tab" aria-controls="comments-pane" aria-selected="true">
+                <i class="fas fa-comment me-2 text-primary"></i> Class Teacher's Comment
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold" id="affective-tab" data-bs-toggle="tab" data-bs-target="#affective-pane" type="button" role="tab" aria-controls="affective-pane" aria-selected="false">
+                <i class="fas fa-brain me-2 text-info"></i> Affective Domain
+            </button>
+        </li>
+        <li class="nav-item" role="presentation">
+            <button class="nav-link fw-semibold" id="psychomotor-tab" data-bs-toggle="tab" data-bs-target="#psychomotor-pane" type="button" role="tab" aria-controls="psychomotor-pane" aria-selected="false">
+                <i class="fas fa-running me-2 text-success"></i> Psychomotor Domain
+            </button>
+        </li>
+    </ul>
+
+    <!-- TABS CONTENT -->
+    <div class="tab-content" id="assessmentTabsContent">
+
+        <!-- TAB 1: TEACHER'S COMMENT -->
+        <div class="tab-pane fade show active" id="comments-pane" role="tabpanel" aria-labelledby="comments-tab">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 assessment-datatable w-100">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 60px;">#</th>
+                                    <th>Student</th>
+                                    <th>Registration No.</th>
+                                    <th>Comment</th>
+                                    <th style="width: 160px;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for student in students %}
+                                <tr>
+                                    <td>{{ forloop.counter }}</td>
+                                    <td class="fw-semibold">
+                                        {{ student.user.get_full_name }}
+                                    </td>
+                                    <td class="text-muted">
+                                        {{ student.registration_number }}
+                                    </td>
+                                    <td>
+                                        {% if student.class_teacher_comments.exists %}
+                                            <span class="badge bg-success">Added</span>
+                                        {% else %}
+                                            <span class="badge bg-secondary">Not Added</span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        <a href="{% url 'results:class_teacher_comment' class_arm.id %}" class="btn btn-sm btn-primary">
+                                            <i class="fas fa-comment me-1"></i> Manage
+                                        </a>
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">
+                                        No students found in this class.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: AFFECTIVE DOMAIN -->
+        <div class="tab-pane fade" id="affective-pane" role="tabpanel" aria-labelledby="affective-tab">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 assessment-datatable w-100">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 60px;">#</th>
+                                    <th>Student</th>
+                                    <th>Registration No.</th>
+                                    <th>Progress</th>
+                                    <th style="width: 140px;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in affective_rows %}
+                                <tr>
+                                    <td>{{ forloop.counter }}</td>
+                                    <td class="fw-semibold">
+                                        {{ row.student.user.get_full_name }}
+                                    </td>
+                                    <td class="text-muted">
+                                        {{ row.student.registration_number }}
+                                    </td>
+                                    <td>
+                                        {% if row.completed %}
+                                            <span class="badge bg-success">
+                                                {{ row.completed_count }}/{{ row.total_count }}
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-warning text-dark">
+                                                {{ row.completed_count }}/{{ row.total_count }}
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if row.completed %}
+                                            <a href="{% url 'results:student_domain_assessment' row.student.id %}?term={{ selected_term.id }}&category=affective" class="btn btn-sm btn-outline-primary">
+                                                <i class="fas fa-edit me-1"></i> Edit
+                                            </a>
+                                        {% else %}
+                                            <a href="{% url 'results:student_domain_assessment' row.student.id %}?term={{ selected_term.id }}&category=affective" class="btn btn-sm btn-primary">
+                                                <i class="fas fa-clipboard-check me-1"></i> Assess
+                                            </a>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">
+                                        No affective domains configured.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: PSYCHOMOTOR DOMAIN -->
+        <div class="tab-pane fade" id="psychomotor-pane" role="tabpanel" aria-labelledby="psychomotor-tab">
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle mb-0 assessment-datatable w-100">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 60px;">#</th>
+                                    <th>Student</th>
+                                    <th>Registration No.</th>
+                                    <th>Progress</th>
+                                    <th style="width: 140px;">Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for row in psychomotor_rows %}
+                                <tr>
+                                    <td>{{ forloop.counter }}</td>
+                                    <td class="fw-semibold">
+                                        {{ row.student.user.get_full_name }}
+                                    </td>
+                                    <td class="text-muted">
+                                        {{ row.student.registration_number }}
+                                    </td>
+                                    <td>
+                                        {% if row.completed %}
+                                            <span class="badge bg-success">
+                                                {{ row.completed_count }}/{{ row.total_count }}
+                                            </span>
+                                        {% else %}
+                                            <span class="badge bg-warning text-dark">
+                                                {{ row.completed_count }}/{{ row.total_count }}
+                                            </span>
+                                        {% endif %}
+                                    </td>
+                                    <td>
+                                        {% if row.completed %}
+                                            <a href="{% url 'results:student_domain_assessment' row.student.id %}?term={{ selected_term.id }}&category=psychomotor" class="btn btn-sm btn-outline-primary">
+                                                <i class="fas fa-edit me-1"></i> Edit
+                                            </a>
+                                        {% else %}
+                                            <a href="{% url 'results:student_domain_assessment' row.student.id %}?term={{ selected_term.id }}&category=psychomotor" class="btn btn-sm btn-primary">
+                                                <i class="fas fa-clipboard-check me-1"></i> Assess
+                                            </a>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% empty %}
+                                <tr>
+                                    <td colspan="5" class="text-center text-muted py-4">
+                                        No psychomotor domains configured.
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+<!-- jQuery and DataTables JS -->
+<script src="https://code.jquery.com/jquery-3.7.0.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/jquery.dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/1.13.6/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+$(document).ready(function () {
+    // Initialize DataTables for all 3 tables
+    var tables = $('.assessment-datatable').DataTable({
+        "pageLength": 10,
+        "lengthMenu": [10, 25, 50, 100],
+        "ordering": true,
+        "responsive": true,
+        "language": {
+            "search": "Filter students:",
+            "zeroRecords": "No matching students found"
+        }
+    });
+
+    // Re-adjust DataTables column alignment when switching tabs
+    $('button[data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {
+        $($.fn.dataTable.tables(true)).DataTable().columns.adjust();
+    });
+});
+</script>
+{% endblock %}

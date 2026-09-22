@@ -1,0 +1,126 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="container py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="mb-1">My Profile</h3>
+      <div class="text-muted">Student registration information</div>
+    </div>
+
+    <a href="{% url 'students:dashboard' %}" class="btn btn-outline-secondary">
+      ← Dashboard
+    </a>
+  </div>
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-body">
+      <div class="row">
+        <!-- PHOTO -->
+
+        <div class="col-md-3 text-center mb-4">
+          {% if student.passport %}
+
+          <img
+            src="{{ student.passport.url }}"
+            class="rounded"
+            style="width: 140px; height: 170px; object-fit: cover"
+          />
+
+          {% else %}
+
+          <div
+            class="bg-light rounded d-flex align-items-center justify-content-center mx-auto"
+            style="width: 140px; height: 170px"
+          >
+            No Photo
+          </div>
+
+          {% endif %}
+
+          <h5 class="mt-3 mb-1">{{ student.full_name }}</h5>
+
+          <div class="text-muted">{{ student.registration_number }}</div>
+        </div>
+
+        <!-- INFORMATION -->
+
+        <div class="col-md-9">
+          <h5 class="border-bottom pb-2 mb-3">Registration Information</h5>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <small class="text-muted"> Registration Number </small>
+              <div>{{ student.registration_number }}</div>
+            </div>
+
+            <div class="col-md-6">
+              <small class="text-muted"> Admission Number </small>
+              <div>{{ student.admission_number|default:"—" }}</div>
+            </div>
+
+            <div class="col-md-6">
+              <small class="text-muted"> Academic Session </small>
+              <div>{{ student.academic_session }}</div>
+            </div>
+
+            <div class="col-md-6">
+              <small class="text-muted"> Class </small>
+              <div>{{ student.academic_class }} {{ student.class_arm }}</div>
+            </div>
+
+            <div class="col-md-6">
+              <small class="text-muted"> Date of Birth </small>
+              <div>{{ student.date_of_birth }}</div>
+            </div>
+
+            <div class="col-md-6">
+              <small class="text-muted"> Gender </small>
+              <div>{{ student.get_gender_display }}</div>
+            </div>
+
+            <div class="col-md-6">
+              <small class="text-muted"> Email </small>
+              <div>{{ student.user.email }}</div>
+            </div>
+
+            <div class="col-md-6">
+              <small class="text-muted"> Phone </small>
+              <div>{{ student.user.phone|default:"—" }}</div>
+            </div>
+
+            <div class="col-12">
+              <small class="text-muted"> Address </small>
+              <div>{{ student.address }}</div>
+            </div>
+          </div>
+
+          <h5 class="border-bottom pb-2 mb-3 mt-4">Guardian Information</h5>
+
+          <div class="row g-3">
+            <div class="col-md-6">
+              <small class="text-muted"> Guardian Name </small>
+              <div>{{ student.guardian_name }}</div>
+            </div>
+
+            <div class="col-md-6">
+              <small class="text-muted"> Relationship </small>
+              <div>{{ student.get_guardian_relationship_display }}</div>
+            </div>
+
+            <div class="col-md-6">
+              <small class="text-muted"> Guardian Phone </small>
+              <div>{{ student.guardian_phone }}</div>
+            </div>
+
+            <div class="col-md-6">
+              <small class="text-muted"> Guardian Email </small>
+              <div>{{ student.guardian_email|default:"—" }}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

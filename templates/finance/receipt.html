@@ -1,0 +1,155 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="container-fluid">
+  <div class="d-flex justify-content-between align-items-center mb-4 no-print">
+    <div>
+      <h3 class="fw-bold">Payment Receipt</h3>
+    </div>
+
+    <div>
+      {% if from_student %}
+      <a
+        href="{% url 'students:dashboard' %}"
+        class="btn btn-outline-secondary"
+      >
+        ← Back to Student Dashboard
+      </a>
+      {% else %}
+
+      <a
+        href="{% url 'finance:invoice_detail' receipt.payment.invoice.id %}"
+        class="btn btn-secondary btn-sm"
+      >
+        Back
+      </a>
+      {% endif %}
+      <button onclick="myfun('pt')" class="btn btn-primary btn-sm">
+        <i class="fas fa-print"></i>
+        Print
+      </button>
+    </div>
+  </div>
+
+  <div class="card shadow" id="pt">
+    <div class="card-body p-5">
+      <div class="text-center mb-4">
+        <h2 class="fw-bold">SCHOOL NAME</h2>
+
+        <p class="text-muted">SCHOOL ADDRESS / CONTACT</p>
+
+        <h4>OFFICIAL PAYMENT RECEIPT</h4>
+      </div>
+
+      <hr />
+
+      <div class="row mb-4">
+        <div class="col-md-6">
+          <p>
+            <strong>Receipt No:</strong><br />
+            {{ receipt.receipt_number }}
+          </p>
+
+          <p>
+            <strong>Date:</strong><br />
+            {{ receipt.issued_at|date:"d M Y, h:i A" }}
+          </p>
+        </div>
+
+        <div class="col-md-6">
+          <p>
+            <strong>Invoice No:</strong><br />
+            {{ receipt.payment.invoice.invoice_number }}
+          </p>
+
+          <p>
+            <strong>Payment Method:</strong><br />
+            {{ receipt.payment.get_method_display }}
+          </p>
+        </div>
+      </div>
+
+      <div class="table-responsive">
+        <table class="table table-bordered">
+          <tr>
+            <th>Student</th>
+            <td>{{ receipt.payment.invoice.student.user.get_full_name }}</td>
+          </tr>
+
+          <tr>
+            <th>Admission No.</th>
+            <td>{{ receipt.payment.invoice.student.registration_number }}</td>
+          </tr>
+
+          <tr>
+            <th>Session</th>
+            <td>
+              {{ receipt.payment.invoice.fee_structure.academic_session }}
+            </td>
+          </tr>
+
+          <tr>
+            <th>Term</th>
+            <td>
+              {{ receipt.payment.invoice.fee_structure.academic_term.name }}
+            </td>
+          </tr>
+
+          <tr>
+            <th>Amount Paid</th>
+            <td>
+              <strong> ₦{{ receipt.payment.amount|floatformat:2 }} </strong>
+            </td>
+          </tr>
+
+          <tr>
+            <th>Reference</th>
+            <td>{{ receipt.payment.reference|default:"—" }}</td>
+          </tr>
+        </table>
+      </div>
+
+      <div class="text-center mt-5">
+        <p>Thank you for your payment.</p>
+
+        <div class="mt-5">
+          ______________________________
+          <br />
+          Authorized Signature
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+
+
+<style>
+  @media print {
+    .no-print {
+      display: none !important;
+    }
+
+    body {
+      background: white !important;
+    }
+
+    .card {
+      border: none !important;
+      box-shadow: none !important;
+    }
+  }
+</style>
+{% block extrajs %}
+<script type="text/javascript">
+  function myfun(pa) {
+    var bk = document.body.innerHTML;
+    var dv = document.getElementById(pa).innerHTML;
+    document.body.innerHTML = dv;
+    window.print();
+  }
+</script>
+
+{% endblock extrajs %}
+{% endblock %}

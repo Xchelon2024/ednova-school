@@ -1,0 +1,177 @@
+{% extends "base.html" %}
+
+{% block content %}
+
+<div class="container-fluid">
+
+  <!-- HEADER -->
+
+  <div class="d-flex justify-content-between align-items-center mb-4">
+
+    <div>
+      <h3 class="fw-bold mb-1">
+        Class Teacher Dashboard
+      </h3>
+
+      <div class="text-muted">
+        {{ class_arm }}
+      </div>
+    </div>
+
+  </div>
+
+
+  <!-- SUMMARY -->
+
+  <div class="row mb-4">
+
+    <div class="col-md-4 mb-3">
+
+      <div class="stat-card primary">
+
+        <div class="stat-label">
+          Class
+        </div>
+
+        <div class="stat-value">
+          {{ class_arm }}
+        </div>
+
+      </div>
+
+    </div>
+
+
+    <div class="col-md-4 mb-3">
+
+      <div class="stat-card success">
+
+        <div class="stat-label">
+          Class Teacher
+        </div>
+
+        <div class="stat-value">
+          {{ teacher.full_name }}
+        </div>
+
+      </div>
+
+    </div>
+
+
+    <div class="col-md-4 mb-3">
+
+      <div class="stat-card primary">
+
+        <div class="stat-label">
+          Students
+        </div>
+
+        <div class="stat-value">
+          {{ student_count }}
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+  <!-- STUDENTS -->
+
+  <div class="panel panel-shadow">
+
+    <div class="panel-header">
+
+      <strong>
+        Students in {{ class_arm }}
+      </strong>
+
+    </div>
+
+    <div class="panel-body">
+
+      <div class="table-responsive">
+
+        <table class="table table-bordered">
+
+          <thead>
+
+            <tr>
+              <th>#</th>
+              <th>Student</th>
+              <th>Admission No.</th>
+              <th>Actions</th>
+            </tr>
+
+          </thead>
+
+          <tbody>
+
+            {% for student in students %}
+
+            <tr>
+
+              <td>
+                {{ forloop.counter }}
+              </td>
+
+              <td>
+                {{ student.user.get_full_name }}
+              </td>
+
+              <td>
+                {{ student.registration_number }}
+              </td>
+
+              <td>
+
+                <a
+                  href="{% url 'students:student_detail' student.pk %}"
+                  class="btn btn-sm btn-outline-primary"
+                >
+                  View Student
+                </a>
+
+              </td>
+
+                         <td>
+                <a href="{% url 'results:class_teacher_assessment' class_arm_id=assignment.class_arm.id %}" class="btn btn-sm btn-primary">
+                  <i class="fas fa-clipboard-check"></i> Assess Students
+                </a>
+
+            
+
+              </td>
+
+            </tr>
+
+            {% empty %}
+
+            <tr>
+
+              <td
+                colspan="4"
+                class="text-center py-4"
+              >
+                No active students are currently assigned to this class.
+              </td>
+
+            </tr>
+
+            {% endfor %}
+
+          </tbody>
+
+        </table>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</div>
+
+{% endblock %}

@@ -1,0 +1,363 @@
+XCHELON SCHOOL MANAGEMENT SYSTEM (XSMS)
+PROJECT CHECKLIST
+Updated: 08 September 2026
+
+LEGEND
+[✓] Done
+[~] In progress / needs polishing
+[ ] Not yet done
+
+1. CORE SYSTEM & ARCHITECTURE
+[✓] Django project structure
+[✓] Custom User model
+[✓] Role-based users
+[✓] AUTH_USER_MODEL = accounts.User
+[✓] Base/common model structure
+[✓] Core choices
+[✓] Bootstrap-based UI
+[✓] Base template/navigation
+[~] Overall UI consistency/polishing
+[ ] Production deployment
+[ ] Production settings/security configuration
+[ ] PostgreSQL migration, if required
+[ ] Backup/restore strategy
+
+2. AUTHENTICATION & ACCOUNTS
+[✓] User authentication
+[✓] Custom user roles
+[✓] Student login
+[✓] Student username = registration number
+[✓] Student email stored for login/contact
+[✓] Role-based dashboard redirects/polishing
+[✓] Password reset
+[✓] Change password page
+[✓] User management dashboard
+[✓] Staff account management polish
+
+3. ACADEMIC SETUP
+Academic Session:
+[✓] Session model
+[✓] Create/edit/list sessions
+[✓] Current session (is_current)
+[✓] Bootstrap datepicker for session dates
+
+Academic Terms:
+[✓] Term model
+[✓] Create/edit/list terms
+[✓] Current term (is_current)
+[✓] Bootstrap datepicker for term dates
+
+Classes:
+[✓] Academic Class
+[✓] Class Arms
+[✓] Class/Class Arm relationships
+[~] UI/polishing
+
+Subjects:
+[✓] Subject model
+[✓] Subject categories
+[✓] Class subjects
+[✓] Core/designated subject structure
+[✓] Subject/class assignment management
+
+4. STUDENT MANAGEMENT
+Student Admission:
+[✓] Student admission form
+[✓] Student registration
+[✓] Auto registration number generation
+[✓] Username = registration number
+[✓] Guardian information
+[✓] Guardian relationship
+[✓] Passport upload
+[✓] Personal/family/academic information
+[✓] Student profile/detail page
+
+Student Lists:
+[✓] Student list
+[✓] Student profile
+[✓] Class/Class Arm association
+[✓] Search/filter/pagination polishing
+
+Subject Registration:
+[✓] Student subjects
+[✓] Automatic assignment of class subjects during admission
+[~] Manual subject management
+
+Bulk Student Upload:
+[~] Bulk upload infrastructure
+[~] Excel/CSV processing
+[~] Demo student upload workflow
+[~] Final polished bulk-upload template
+[ ] Bulk upload validation/error report
+
+5. STAFF MANAGEMENT
+[✓] Staff model
+[✓] Staff accounts
+[✓] Teacher role
+[✓] Teacher dashboard
+[✓] Teacher subject assignments
+[✓] Teacher class assignments
+[✓] Class teacher assignment
+[✓] Reassign/change class teacher
+[~] Staff management UI polish
+[~] Staff attendance
+[✓] Staff profile management
+
+6. CLASS TEACHER MODULE
+[✓] Class teacher dashboard
+[✓] Assigned class display
+[✓] Take attendance
+[✓] Report assessment
+[✓] Manage students
+[✓] Student summaries
+[✓] Boys/girls counts
+[✓] Attendance percentage
+[✓] Class teacher assessment
+[✓] Class teacher comments
+[✓] Back navigation
+[~] Final UI polish
+
+STATUS: Essentially DONE.
+
+7. ATTENDANCE MANAGEMENT
+[✓] Attendance model
+[✓] Attendance register
+[✓] Present / Absent / Late / Excused
+[✓] Saved attendance retained
+[✓] Unmarked students default to absent
+[✓] Session and term association
+[✓] Date-based attendance
+[✓] Weekend restriction
+[✓] School Calendar integration
+[✓] Non-school-day restriction
+[✓] Date picker
+[✓] JavaScript/DataTables cleanup
+[✓] UI polish
+
+8. RESULTS MANAGEMENT
+Assessment Setup:
+[✓] Assessment types
+[✓] Assessment ordering
+[✓] Maximum scores
+[✓] Active/inactive assessment types
+
+Result Entry:
+[✓] Teacher result entry
+[✓] Result sheets
+[✓] Student-by-student scores
+[✓] Multiple assessment columns
+[✓] Score validation
+[✓] Save/edit results
+[✓] Published result protection
+
+Result Sheet:
+[✓] Create/edit/view result sheet
+[✓] Publish/unpublish
+[✓] Bulk publish
+[✓] Result sheet status
+[✓] DataTables
+
+Session/Term Rule:
+[✓] Admin controls current session
+[✓] Admin controls current term
+[✓] Teachers use active session/term
+[✓] Teachers do not switch sessions/terms during result entry
+
+Class Teacher Results:
+[✓] Class teacher assessment
+[✓] Student assessment
+[✓] Class teacher comments
+[✓] Student-specific comments
+
+Result Grading:
+[~] Current grading logic works
+[ ] Centralized grading utility
+[ ] Configurable school grading system
+
+9. REPORT CARDS / REPORTS
+Individual Report Card:
+[✓] Student report card
+[✓] Session and term selection
+[✓] Subject/assessment scores
+[✓] Subject totals
+[✓] Grades
+[✓] Overall average
+[✓] Class position
+[✓] Class population
+[✓] Attendance summary
+[✓] Affective assessment
+[✓] Psychomotor assessment
+[✓] Class teacher comments
+[~] Final report-card design polish
+
+Report Card Dashboard:
+[✓] Report Card Dashboard
+[✓] Class/Class Arm tabs
+[✓] Student list
+[✓] Student information
+[✓] View report card
+[✓] Financial status
+[✓] Result access status
+[✓] Restrict/unrestrict result access
+[✓] Direct Restrict/Unrestrict action
+[~] Dashboard UI polish
+
+Bulk Report Cards:
+[✓] Bulk download of report cards
+[~] Test bulk generation with large student populations
+[~] Performance optimization if needed
+
+10. RESULT ACCESS CONTROL
+[✓] ResultAccessControl model
+[✓] Block/Allow result access
+[✓] Restriction reason
+[✓] Accountant/Admin control
+[✓] Result access helper
+[✓] Student report respects restriction
+[✓] Report Card Dashboard can restrict/unrestrict
+[~] UI polish
+[ ] Access-control history/audit trail
+
+NOTE: Outstanding fees do NOT automatically block results.
+Accountant/Admin explicitly controls result access.
+
+11. FINANCE MANAGEMENT
+Fee Structure:
+[✓] Fee structure
+[✓] Session/term/class association
+[✓] Fee items
+[✓] Active/inactive structure
+
+Invoicing:
+[✓] Invoice model
+[✓] Invoice number
+[✓] Invoice items
+[✓] Issue/due dates
+[✓] Invoice status
+[✓] Invoice total
+[✓] Amount paid
+[✓] Outstanding balance
+
+Payments:
+[✓] Payment model
+[✓] Payment amount/date
+[✓] Payment method
+[✓] Payment reference
+[✓] Receipt model
+
+Student Finance:
+[✓] Current-term invoices
+[✓] Total billed
+[✓] Total paid
+[✓] Outstanding
+[✓] Financial status
+[✓] Financial Status tab on student profile
+[✓] Finance UI polish
+
+Additional Charges:
+[✓] Damage fees
+[✓] External examination registration
+[✓] Miscellaneous charges
+[ ] Better charge management UI
+
+Finance Dashboard:
+[✓] Finance dashboard
+[✓] Total invoiced
+[✓] Total collected
+[✓] Outstanding
+[✓] Finance charts
+[✓] Invoiced vs Collected vs Outstanding chart
+[✓] Invoice Status doughnut chart
+[✓] Debtor list
+[✓] Payment history/report
+[✓] Collection performance
+
+12. STUDENT DASHBOARD
+[✓] Student dashboard
+[✓] Current class/session/term
+[✓] Subject count
+[✓] Result summary
+[✓] Overall average
+[✓] Attendance summary
+[✓] Finance summary
+[✓] Latest invoice
+[✓] Latest payment
+[✓] Result access restriction
+[✓] Dashboard UI polish
+[~] Replace hardcoded grading with centralized grading utility
+
+13. ADMIN DASHBOARD
+[✓] Dashboard foundation
+[✓] Analytics capability
+[✓] Chart.js installed
+[✓] Class population chart
+[✓] Finance analytics
+[✓] Result analytics
+[✓] Attendance analytics
+[✓] Complete admin overview dashboard
+
+14. SCHOOL CALENDAR
+[✓] School Calendar model
+[✓] Session association
+[✓] Date
+[✓] School/non-school day
+[✓] Event name
+[✓] Attendance integration
+[~] Calendar management interface
+[ ] Full calendar visual interface
+
+15. NAVIGATION / UX
+[✓] Teacher dashboard navigation
+[✓] Class teacher navigation
+[✓] Results navigation
+[✓] Finance navigation
+[✓] Student navigation
+[✓] Admin sidebar organization
+[✓] Consistent back buttons
+[✓] Empty states
+[✓] Success/error messages
+[✓] Mobile responsiveness
+[ ] Final UX pass
+
+16. FEATURES EXPLICITLY REMOVED
+[NO] Parent Portal
+[NO] Library Management
+[NO] Inventory Management
+[NO] Communication/Messaging App
+[NO] Teacher session/term switching
+[NO] Excessive banking-level security workflows
+
+17. FINAL PRODUCTION CHECKLIST
+[ ] Full makemigrations / migrate verification
+[ ] python manage.py check
+[ ] Test every user role
+[ ] Test student admission
+[ ] Test bulk student upload
+[ ] Test subject registration
+[ ] Test teacher assignments
+[ ] Test attendance
+[ ] Test result entry
+[ ] Test result publishing
+[ ] Test report cards
+[ ] Test bulk report-card download
+[ ] Test finance
+[ ] Test restriction/unrestriction
+[ ] Test student dashboard
+[ ] Test admin dashboard
+[ ] Test print layouts
+[ ] Test mobile screens
+[ ] Remove debug print() statements
+[ ] Remove test/demo data
+[ ] Configure media/static files
+[ ] Configure production environment
+[ ] Database backup
+[ ] Deploy
+
+RECOMMENDED NEXT DEVELOPMENT ORDER
+1. Finish Finance
+2. Finish Admin Dashboard
+3. Finish Student Financial Status tab
+4. Complete navigation/sidebar
+5. Full-system testing
+6. Production preparation
+7. Deployment

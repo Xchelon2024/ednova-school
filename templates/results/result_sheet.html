@@ -1,0 +1,356 @@
+{% extends "base.html" %} 
+{% block content %}
+
+<!-- SCREEN TOOLBAR -->
+<div class="d-flex justify-content-between align-items-center mb-4 no-print">
+  <div>
+    <h4 class="mb-1 font-weight-bold">{{ result_sheet.teacher_subject.subject }} Score Sheet</h4>
+    <span class="badge badge-light border text-muted">
+      {{ result_sheet.teacher_subject.class_arm }} &bull; {{ result_sheet.academic_session }} &bull; {{ result_sheet.academic_term.name }} Term
+    </span>
+  </div>
+
+  <div class="d-flex gap-2">
+    <a href="{% url 'results:dashboard' %}" class="btn-ghost">
+      <i class="fas fa-arrow-left"></i> Back
+    </a>
+     <button onclick="myfun('pt')" class="btn btn-primary btn-sm">
+      <i class="fas fa-print"></i> Print / Export PDF
+    </button>
+  </div>
+</div>
+
+<!-- GRADE DISTRIBUTION DASHBOARD (SCREEN ONLY) -->
+<div class="distribution-card no-print mb-4">
+  <div class="dist-header">
+    <h6 class="m-0 font-weight-bold"><i class="fas fa-chart-pie me-2"></i> Grade Distribution Summary</h6>
+    <span class="small text-muted">Total Enrolled: <strong>{{ total_students }}</strong></span>
+  </div>
+  
+  <!-- Stacked Percentage Bar -->
+  <div class="stacked-bar-container my-3">
+    <div class="stacked-bar">
+      {% for dist in distribution %}
+        {% if dist.pct > 0 %}
+          <div class="bar-segment" style="width: {{ dist.pct }}%; background-color: {{ dist.color }};" title="{{ dist.grade }}: {{ dist.count }} ({{ dist.pct }}%)"></div>
+        {% endif %}
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Distribution Badges / Grid -->
+  <div class="dist-grid">
+    {% for dist in distribution %}
+    <div class="dist-chip">
+      <span class="chip-dot" style="background-color: {{ dist.color }};"></span>
+      <span class="chip-label">{{ dist.grade }}</span>
+      <span class="chip-value">{{ dist.count }} <small>({{ dist.pct }}%)</small></span>
+    </div>
+    {% endfor %}
+  </div>
+</div>
+
+<!-- PRINTABLE DOCUMENT SHEET -->
+<div id="pt" class="sheet-frame">
+  <!-- SCHOOL HEADER -->
+  <div class="sheet-header">
+    <div class="sheet-crest">
+      {% if school_info.logo %}
+        <img src="{{ school_info.logo.url }}" alt="School Logo" class="school-logo">
+      {% else %}
+        <div class="logo-placeholder">LOGO</div>
+      {% endif %}
+    </div>
+    <h2>{{ school_info.name|default:"SCHOOL NAME" }}</h2>
+    <div class="sheet-address">{{ school_info.address|default:"SCHOOL ADDRESS / CONTACT INFORMATION" }}</div>
+    <h4>{{ result_sheet.teacher_subject.subject }} Score Sheet</h4>
+  </div>
+
+  <!-- RESULT META STRIP -->
+  <div class="sheet-meta">
+    <div class="meta-item">
+      <span class="label">Subject</span>
+      <span class="value">{{ result_sheet.teacher_subject.subject }}</span>
+    </div>
+    <div class="meta-item">
+      <span class="label">Class</span>
+      <span class="value">{{ result_sheet.teacher_subject.academic_class }}</span>
+    </div>
+    <div class="meta-item">
+      <span class="label">Arm</span>
+      <span class="value">{{ result_sheet.teacher_subject.class_arm }}</span>
+    </div>
+    <div class="meta-item">
+      <span class="label">Session</span>
+      <span class="value">{{ result_sheet.academic_session }}</span>
+    </div>
+    <div class="meta-item">
+      <span class="label">Term</span>
+      <span class="value">{{ result_sheet.academic_term.name }}</span>
+    </div>
+    <div class="meta-item">
+      <span class="label">Teacher</span>
+      <span class="value">{{ result_sheet.teacher_subject.teacher.user.get_full_name }}</span>
+    </div>
+  </div>
+
+  <!-- SCORE TABLE -->
+  <div class="table-scroll">
+    <table class="score-table">
+      <thead>
+        <tr>
+          <th rowspan="2" class="sn">S/N</th>
+          <th rowspan="2" class="student-name">Student Name</th>
+          <th rowspan="2" class="admission">Adm No.</th>
+          <th rowspan="2" class="sex">Sex</th>
+          {% for assessment in assessments %}
+          <th class="assessment">{{ assessment.name|upper }}</th>
+          {% endfor %}
+          <th rowspan="2" class="total">Total<br><small>/ 100</small></th>
+          <th rowspan="2" class="grade-col">Grade</th>
+          <th rowspan="2" class="action no-print">Report</th>
+        </tr>
+        <tr>
+          {% for assessment in assessments %}
+          <th class="maximum">/ {{ assessment.score }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for row in result_rows %}
+        <tr class="{{ row.tier_class }}">
+          <td class="sn">{{ forloop.counter }}</td>
+          <td class="student-name">{{ row.student_subject.student.user.get_full_name }}</td>
+          <td class="admission">{{ row.student_subject.student.registration_number }}</td>
+          <td class="sex">{{ row.student_subject.student.get_gender_display }}</td>
+          {% for cell in row.cells %}
+          <td class="score">{% if cell.score != None %}{{ cell.score }}{% else %}&mdash;{% endif %}</td>
+          {% endfor %}
+          <td class="total">{{ row.total|floatformat:2 }}</td>
+          <td class="grade-col"><span class="grade-pill {{ row.tier_class }}">{{ row.grade }}</span></td>
+          <td class="action no-print">
+            <a href="{% url 'reports:student_report' row.student_subject.student.id %}?session={{ result_sheet.academic_session.id }}&term={{ result_sheet.academic_term.id }}" class="btn-xs-solid">
+              Report
+            </a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="20" class="empty-row">No students found for this subject sheet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="legend no-print">
+    <span><i style="background:#2e7d32"></i> A (70+) Excellent</span>
+    <span><i style="background:#1565c0"></i> B (60-69) Very Good</span>
+    <span><i style="background:#0288d1"></i> C (50-59) Credit</span>
+    <span><i style="background:#ed6c02"></i> D (45-49) Pass</span>
+    <span><i style="background:#f57c00"></i> E (40-44) Fair</span>
+    <span><i style="background:#d32f2f"></i> F (0-39) Fail</span>
+  </div>
+
+  <!-- SIGNATURES -->
+  <div class="signature-section">
+    <div class="sign-block">
+      <div class="sign-line"></div>
+      <div class="sign-label">Teacher's Signature</div>
+    </div>
+    <div class="sign-block">
+      <div class="sign-line"></div>
+      <div class="sign-label">Date</div>
+    </div>
+  </div>
+</div>
+
+<!-- STYLES -->
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap');
+
+  :root {
+    --ink: #2c3e50;
+    --muted: #6c757d;
+    --border: #e2e8f0;
+    --bg: #f8fafc;
+    --accent: #3b82f6;
+    
+    /* Grade Palette */
+    --color-a: #2e7d32;
+    --color-b: #1565c0;
+    --color-c: #0288d1;
+    --color-d: #ed6c02;
+    --color-e: #f57c00;
+    --color-f: #d32f2f;
+  }
+
+  .btn-solid, .btn-ghost, .btn-xs-solid {
+    display: inline-flex; align-items: center; gap: 0.4rem;
+    font-weight: 500; border-radius: 6px; text-decoration: none; border: 1px solid var(--border);
+    transition: all 0.2s ease;
+  }
+  .btn-solid { background: #1e293b; border-color: #1e293b; color: #fff; padding: 0.45rem 1rem; font-size: 0.85rem; }
+  .btn-solid:hover { background: #334155; color: #fff; }
+  .btn-ghost { background: #fff; color: var(--ink); padding: 0.45rem 1rem; font-size: 0.85rem; }
+  .btn-ghost:hover { background: #f1f5f9; }
+  .btn-xs-solid { background: #e2e8f0; color: #1e293b; padding: 0.2rem 0.5rem; font-size: 0.72rem; }
+  .btn-xs-solid:hover { background: #cbd5e1; color: #0f172a; }
+
+  /* DISTRIBUTION CARD */
+  .distribution-card {
+    background: #fff; border: 1px solid var(--border); border-radius: 10px;
+    padding: 1.25rem; max-width: 1200px; margin: 0 auto;
+  }
+  .dist-header { display: flex; justify-content: space-between; align-items: center; }
+  .stacked-bar-container { width: 100%; background: #e2e8f0; border-radius: 8px; overflow: hidden; height: 12px; }
+  .stacked-bar { display: flex; height: 100%; }
+  .bar-segment { height: 100%; transition: width 0.3s ease; }
+  
+  .dist-grid { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.75rem; }
+  .dist-chip {
+    display: flex; align-items: center; gap: 0.4rem; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 20px; padding: 0.25rem 0.75rem; font-size: 0.78rem;
+  }
+  .chip-dot { width: 8px; height: 8px; border-radius: 50%; }
+  .chip-label { font-weight: 500; color: var(--ink); }
+  .chip-value { color: var(--muted); }
+
+  /* SHEET FRAME */
+  .sheet-frame {
+    background: #fff; max-width: 1200px; margin: 0 auto;
+    padding: 1.5rem 1.75rem; border: 1px solid var(--border); border-radius: 12px;
+    font-family: 'Public Sans', sans-serif; color: var(--ink); box-sizing: border-box;
+  }
+
+  .sheet-header { text-align: center; margin-bottom: 0.75rem; }
+  .sheet-crest { height: 50px; margin: 0 auto 0.35rem; display: flex; justify-content: center; align-items: center; }
+  .school-logo { max-height: 50px; width: auto; object-fit: contain; }
+  .logo-placeholder { font-weight: 700; color: var(--muted); border: 1px dashed var(--border); padding: 0.25rem 0.75rem; border-radius: 4px; font-size: 0.75rem; }
+
+  .sheet-header h2 { margin: 0; font-weight: 700; font-size: 1.15rem; letter-spacing: 0.03em; text-transform: uppercase; }
+  .sheet-address { font-size: 0.72rem; color: var(--muted); margin-top: 0.15rem; }
+  .sheet-header h4 {
+    margin: 0.4rem 0 0; font-weight: 600; font-size: 0.85rem; color: var(--muted);
+    border-top: 1px solid var(--border); border-bottom: 1px solid var(--border);
+    padding: 0.25rem 0; display: inline-block;
+  }
+
+  /* META STRIP */
+  .sheet-meta {
+    display: flex; flex-wrap: wrap; gap: 1rem; background: var(--bg);
+    border: 1px solid var(--border); border-radius: 8px; padding: 0.5rem 0.85rem; margin-bottom: 1rem;
+  }
+  .meta-item { display: flex; flex-direction: column; flex: 1; min-width: 90px; }
+  .meta-item .label { font-size: 0.6rem; text-transform: uppercase; letter-spacing: 0.07em; color: var(--muted); }
+  .meta-item .value { font-weight: 600; font-size: 0.8rem; color: var(--ink); }
+
+  /* TABLE & COLOR CODING */
+  .table-scroll { overflow-x: auto; border: 1px solid var(--border); border-radius: 8px; }
+  .score-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+  .score-table th, .score-table td { border-bottom: 1px solid var(--border); padding: 0.4rem 0.3rem; text-align: center; vertical-align: middle; }
+  .score-table thead th { background: var(--bg); color: var(--muted); font-weight: 600; font-size: 0.65rem; letter-spacing: 0.04em; text-transform: uppercase; }
+  
+  .score-table .student-name { text-align: left; font-weight: 600; position: relative; padding-left: 0.75rem; }
+  .score-table .student-name::before {
+    content: ""; position: absolute; left: 0; top: 0.2rem; bottom: 0.2rem; width: 3px; border-radius: 2px;
+    background: var(--tier-color, var(--border));
+  }
+  
+  /* Row color border assignment */
+  tr.tier-excellent { --tier-color: var(--color-a); }
+  tr.tier-credit { --tier-color: var(--color-c); }
+  tr.tier-pass { --tier-color: var(--color-d); }
+  tr.tier-fail { --tier-color: var(--color-f); }
+
+  .grade-pill {
+    display: inline-block; padding: 0.1rem 0.4rem; border-radius: 4px;
+    font-weight: 700; font-size: 0.7rem; color: #fff; text-align: center;
+  }
+  .grade-pill.tier-excellent { background: var(--color-a); }
+  .grade-pill.tier-credit { background: var(--color-c); }
+  .grade-pill.tier-pass { background: var(--color-d); }
+  .grade-pill.tier-fail { background: var(--color-f); }
+
+  .score-table .admission, .score-table .score { font-family: 'JetBrains Mono', monospace; }
+  .score-table .total { font-family: 'JetBrains Mono', monospace; font-weight: 700; }
+  
+  .score-table tbody tr:nth-child(even) { background: #fafafa; }
+  .empty-row { padding: 15px !important; color: var(--muted); }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 0.8rem; font-size: 0.65rem; color: var(--muted); margin-top: 0.5rem; }
+  .legend span { display: inline-flex; align-items: center; gap: 0.25rem; }
+  .legend i { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+
+  /* SIGNATURES */
+  .signature-section { display: flex; justify-content: space-between; gap: 2rem; margin-top: 1.5rem; }
+  .sign-block { flex: 1; max-width: 220px; }
+  .sign-line { border-bottom: 1px solid var(--ink); height: 1.5rem; }
+  .sign-label { font-size: 0.65rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); margin-top: 0.2rem; }
+
+  /* STRICT A4 PRINT OVERRIDES */
+  @media print {
+    @page { 
+      size: A4 portrait; 
+      margin: 8mm 8mm 8mm 8mm; 
+    }
+    
+    html, body { 
+      width: 100%; 
+      height: 100%; 
+      margin: 0 !important; 
+      padding: 0 !important; 
+      background: #fff !important; 
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    .no-print { display: none !important; }
+
+    #result-print {
+      width: 100% !important;
+      max-width: none !important;
+      margin: 0 !important;
+      padding: 0 !important;
+      border: none !important;
+      border-radius: 0 !important;
+      box-shadow: none !important;
+    }
+
+    .sheet-crest { height: 42px; margin-bottom: 0.2rem; }
+    .school-logo { max-height: 42px; }
+    .sheet-header h2 { font-size: 1.05rem; }
+    .sheet-address { font-size: 0.68rem; }
+    .sheet-header h4 { font-size: 0.8rem; padding: 0.15rem 0; margin-top: 0.25rem; }
+
+    .sheet-meta { padding: 0.4rem 0.6rem; margin-bottom: 0.6rem; gap: 0.5rem; border-radius: 4px; }
+    .meta-item .label { font-size: 0.55rem; }
+    .meta-item .value { font-size: 0.75rem; }
+
+    .table-scroll { overflow: visible; border-radius: 0; border: none; }
+    .score-table { width: 100% !important; font-size: 7.5pt; table-layout: auto; }
+    .score-table th, .score-table td { padding: 2.5pt 2pt !important; border-bottom: 1px solid #cbd5e1 !important; }
+    .score-table thead th { font-size: 6pt; background-color: #f1f5f9 !important; }
+
+    .grade-pill { padding: 0.5pt 3pt; font-size: 6.5pt; }
+
+    .signature-section { margin-top: 1rem; page-break-inside: avoid; }
+    .sign-line { height: 1.2rem; }
+    .sign-label { font-size: 6pt; }
+
+    tr { page-break-inside: avoid; }
+  }
+</style>
+{% block extrajs %}
+<script type="text/javascript">
+  function myfun(pa) {
+    var bk = document.body.innerHTML;
+    var dv = document.getElementById(pa).innerHTML;
+    document.body.innerHTML = dv;
+    window.print();
+  }
+</script>
+
+{% endblock extrajs %}
+{% endblock %}

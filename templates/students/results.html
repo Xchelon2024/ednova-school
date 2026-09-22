@@ -1,0 +1,124 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="container-fluid py-4">
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <h3 class="mb-1">My Results</h3>
+      <div class="text-muted">
+        {{ student.full_name }} · {{ student.class_arm }} · {{ academic_session }}
+      </div>
+    </div>
+
+    <a href="{% url 'students:dashboard' %}" class="btn btn-outline-secondary">
+      ← Dashboard
+    </a>
+  </div>
+
+  <!-- TERM TABS -->
+
+
+
+  <ul class="nav nav-tabs mb-4">
+    {% for term in terms %}
+
+    <li class="nav-item">
+      <a
+        class="nav-link {% if selected_term.id == term.id %}active{% endif %}"
+        href="?term={{ term.id }}"
+      >
+        {{ term.name }}
+      </a>
+    </li>
+
+    {% endfor %}
+  </ul>
+
+  <!-- RESULT CARD -->
+
+  <div class="card border-0 shadow-sm">
+    <div class="card-header bg-white border-0 py-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <h5 class="mb-1">{{ selected_term.name }} Results</h5>
+
+          <small class="text-muted"> Published results </small>
+        </div>
+
+        <a
+
+        href="{% url 'reports:student_report' student.id %}?session={{ selected_session.id }}&term={{ selected_term.id }}"
+        
+          class="btn btn-primary"
+        >
+          View Report Card
+        </a>
+      </div>
+    </div>
+
+    <div class="card-body">
+      {% if result_rows %}
+
+      <div class="table-responsive">
+        <table id="studentResultsTable" class="table table-hover align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>#</th>
+              <th>Subject</th>
+              <th>Total</th>
+              <th>Grade</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {% for row in result_rows %}
+
+            <tr>
+              <td>{{ forloop.counter }}</td>
+
+              <td>{{ row.subject }}</td>
+
+              <td>{{ row.total|floatformat:1 }}</td>
+
+              <td>—</td>
+            </tr>
+
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+      {% else %}
+
+      <div class="text-center py-5 text-muted">
+        <i class="fas fa-file-alt fa-2x mb-3"></i>
+
+        <p class="mb-0">
+          No published results available for {{ selected_term }}.
+        </p>
+      </div>
+
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- ANNUAL REPORT -->
+
+  <div class="card border-0 shadow-sm mt-4">
+    <div class="card-body d-flex justify-content-between align-items-center">
+      <div>
+        <h5 class="mb-1">Annual Report Card</h5>
+
+        <div class="text-muted small">
+          View your complete academic performance for {{ academic_session }}.
+        </div>
+      </div>
+
+      <a href="{% url 'reports:annual_report' student.id academic_session.id %}" 
+   class="btn btn-sm btn-outline-primary" target="_blank">
+  View Annual Report Card
+</a>
+    </div>
+  </div>
+</div>
+
+{% endblock %}

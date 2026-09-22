@@ -1,0 +1,153 @@
+{% extends "base.html" %} {% load static %} {% block content %}
+
+<div class="container-fluid">
+
+      <!-- HEADER -->
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+
+        <div>
+
+            <h3 class="dash-title mb-1">
+                Staff Directory
+            </h3>
+
+            <div class="dash-subtitle">
+                {{ academic_session }}
+            </div>
+
+        </div>
+
+        <div>
+            <a href="{% url 'dashboard' %}" class="btn btn-sm btn-outline-secondary">
+                <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
+            </a>
+              <a href="{% url 'staff:admission' %}" class="btn btn-primary btn-sm shadow-sm"> <i class="fas fa-plus fa-sm  ext-white-50"></i> Add Staff
+              </a>
+        </div>
+
+    </div>
+
+  <!-- DataTable -->
+  <div class="card shadow mb-4">
+    <div class="card-header py-3">
+      <h6 class="m-0 font-weight-bold text-primary">Staff Directory</h6>
+    </div>
+
+    <div class="card-body">
+      <div class="table-responsive">
+        <table
+          class="table table-bordered table-hover"
+          id="dataTable"
+          width="100%"
+          cellspacing="0"
+        >
+          <thead>
+            <tr>
+              <th width="60">Photo</th>
+              <th>Staff ID</th>
+              <th>Name</th>
+              <th>Department</th>
+              <th>Designation</th>
+              <th>Phone</th>
+              <th>Status</th>
+              <th width="140">Actions</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {% for staff in page_obj %}
+
+            <tr
+              class="clickable-row"
+              data-href="{% url 'staff:detail' staff.pk %}"
+              style="cursor: pointer"
+            >
+              <td class="text-center">
+                {% if staff.passport %}
+
+                <img
+                  src="{{ staff.passport.url }}"
+                  class="rounded-circle"
+                  width="40"
+                  height="40"
+                />
+
+                {% else %}
+
+                <img
+                  src="{% static 'img/default-user.png' %}"
+                  class="rounded-circle"
+                  width="40"
+                  height="40"
+                />
+
+                {% endif %}
+              </td>
+
+              <td>{{ staff.staff_id }}</td>
+
+              <td>{{ staff.user.get_full_name }}</td>
+
+              <td>{{ staff.department|default:"—" }}</td>
+
+              <td>{{ staff.designation|default:"—" }}</td>
+
+              <td>{{ staff.phone }}</td>
+
+              <td>
+                {% if staff.active %}
+
+                <span class="badge badge-success"> Active </span>
+
+                {% else %}
+
+                <span class="badge badge-danger"> Inactive </span>
+
+                {% endif %}
+              </td>
+
+              <td>
+                <div class="btn-group btn-group-sm">
+                  <a
+                    href="{% url 'staff:detail' staff.pk %}"
+                    class="btn btn-info"
+                    title="View"
+                  >
+                    <i class="fas fa-eye"></i>
+                  </a>
+
+                  <a href="#" class="btn btn-warning" title="Edit">
+                    <i class="fas fa-edit"></i>
+                  </a>
+
+                  <a href="#" class="btn btn-success" title="Assign Subjects">
+                    <i class="fas fa-book"></i>
+                  </a>
+                </div>
+              </td>
+            </tr>
+
+            {% empty %}
+
+            <tr>
+              <td colspan="8" class="text-center py-4">
+                <i class="fas fa-users fa-2x text-gray-300 mb-2"></i>
+
+                <br />
+
+                No staff records found.
+              </td>
+            </tr>
+
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+
+
+{% endblock %}

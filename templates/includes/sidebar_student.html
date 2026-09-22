@@ -1,0 +1,247 @@
+{% load static %}
+
+<div class="sidebar" data-background-color="dark">
+
+    <div class="sidebar-logo">
+
+        <!-- Logo Header -->
+        <div class="logo-header" data-background-color="dark">
+
+            <a href="{% url 'students:dashboard' %}" class="logo">
+
+                <img
+                    src="{% static 'img/kaiadmin/logo_light.svg' %}"
+                    alt="School Logo"
+                    class="navbar-brand"
+                    height="25"
+                >
+
+            </a>
+
+
+
+            <div class="nav-toggle">
+
+                <button class="btn btn-toggle toggle-sidebar">
+                    <i class="gg-menu-right"></i>
+                </button>
+
+                <button class="btn btn-toggle sidenav-toggler">
+                    <i class="gg-menu-left"></i>
+                </button>
+
+            </div>
+
+            <button class="topbar-toggler more">
+                <i class="gg-more-vertical-alt"></i>
+            </button>
+
+        </div>
+        <!-- End Logo Header -->
+
+    </div>
+
+
+    <div class="sidebar-wrapper scrollbar scrollbar-inner">
+
+        <div class="sidebar-content">
+
+            <ul class="nav nav-secondary">
+
+
+                <!-- =================================================
+                     STUDENT PORTAL
+                ================================================== -->
+
+                <li class="nav-item active">
+
+                    <a href="{% url 'students:dashboard' %}">
+
+                        <i class="fas fa-home"></i>
+
+                        <p>Dashboard</p>
+
+                    </a>
+
+                </li>
+
+
+                <!-- =================================================
+                     ACADEMICS
+                ================================================== -->
+
+                <li class="nav-section">
+
+                    <span class="sidebar-mini-icon">
+                        <i class="fa fa-book"></i>
+                    </span>
+
+                    <h4 class="text-section">
+                        Academics
+                    </h4>
+
+                </li>
+
+
+                <li class="nav-item">
+
+                    <a href="">
+
+                        <i class="fas fa-book-open"></i>
+
+                        <p>My Subjects</p>
+
+                    </a>
+
+                </li>
+
+
+                <li class="nav-item">
+
+                    <a href="{% url 'students:results' %}">
+
+                        <i class="fas fa-chart-line"></i>
+
+                        <p>My Results</p>
+
+                    </a>
+
+                </li>
+
+
+                <li class="nav-item">
+
+                    <a href="">
+
+                        <i class="fas fa-calendar-check"></i>
+
+                        <p>My Attendance</p>
+
+                    </a>
+
+                </li>
+
+
+                <!-- =================================================
+                     FINANCE
+                ================================================== -->
+
+                <li class="nav-section">
+
+                    <span class="sidebar-mini-icon">
+                        <i class="fas fa-money-bill-wave"></i>
+                    </span>
+
+                    <h4 class="text-section">
+                        Finance
+                    </h4>
+
+                </li>
+
+
+                <li class="nav-item">
+
+                    <a href="{% url 'finance:invoice_detail' latest_invoice.id %}?from=student">
+
+                        <i class="fas fa-file-invoice-dollar"></i>
+
+                        <p>My Invoices</p>
+
+                    </a>
+
+                </li>
+
+
+                <li class="nav-item">
+
+                    <a href="{% url 'finance:receipt_detail' latest_payment.receipt.id %}?from=student">
+
+                        <i class="fas fa-receipt"></i>
+
+                        <p>Payment Receipts</p>
+
+                    </a>
+
+                </li>
+
+
+                <!-- =================================================
+                     SCHOOL
+                ================================================== -->
+
+                <li class="nav-section">
+
+                    <span class="sidebar-mini-icon">
+                        <i class="fas fa-school"></i>
+                    </span>
+
+                    <h4 class="text-section">
+                        School
+                    </h4>
+
+                </li>
+
+
+                <li class="nav-item">
+
+                    <a href="">
+
+                        <i class="fas fa-bullhorn"></i>
+
+                        <p>Announcements</p>
+
+                    </a>
+
+                </li>
+
+
+                <!-- =================================================
+                     ACCOUNT
+                ================================================== -->
+
+                <li class="nav-section">
+
+                    <span class="sidebar-mini-icon">
+                        <i class="fas fa-user"></i>
+                    </span>
+
+                    <h4 class="text-section">
+                        Account
+                    </h4>
+
+                </li>
+
+
+                <li class="nav-item">
+
+                    <a href="{% url 'students:profile' %}">
+
+                        <i class="fas fa-user-circle"></i>
+
+                        <p>My Profile</p>
+
+                    </a>
+
+                </li>
+
+
+                <li class="nav-item">
+
+                    <a href="{% url 'accounts:logout' %}">
+
+                        <i class="fas fa-sign-out-alt"></i>
+
+                        <p>Logout</p>
+
+                    </a>
+
+                </li>
+
+
+            </ul>
+
+        </div>
+
+    </div>
+
+</div>

@@ -1,0 +1,46 @@
+{% extends "base.html" %} {% block content %}
+
+<div class="container-fluid">
+  <div class="mb-4">
+    <h3 class="fw-bold mb-1">Attendance</h3>
+
+    <p class="text-muted mb-0">Select a class to take or manage attendance.</p>
+  </div>
+
+  <div class="row">
+    {% for item in class_teachers %}
+
+    <div class="col-md-4 col-lg-3 mb-4">
+      <div class="card shadow-sm border-0 h-100">
+        <div class="card-body">
+          <div class="mb-3">
+            <span class="badge bg-primary"> CLASS </span>
+          </div>
+
+          <h5 class="fw-bold">
+            {{ item.class_arm.academic_class.name }} {{ item.class_arm.name }}
+          </h5>
+
+          <p class="text-muted small">Attendance register</p>
+
+          <a
+            href="{% url 'attendance:register' item.class_arm.id %}"
+            class="btn btn-primary w-100"
+          >
+            Take Attendance →
+          </a>
+        </div>
+      </div>
+    </div>
+
+    {% empty %}
+
+    <div class="col-12">
+      <div class="alert alert-info">No classes assigned to you.</div>
+    </div>
+
+    {% endfor %}
+  </div>
+</div>
+
+{% endblock %}

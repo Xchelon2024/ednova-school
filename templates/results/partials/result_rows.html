@@ -1,0 +1,83 @@
+{% for sheet in result_sheets %}
+
+<tr>
+
+    <td>
+        <input
+            type="checkbox"
+            class="form-check-input sheet-check"
+            name="selected_sheets"
+            value="{{ sheet.id }}"
+        >
+    </td>
+
+    <td>
+        {{ forloop.counter }}
+    </td>
+
+    <td>
+        <strong>
+            {{ sheet.teacher_subject.academic_class }}
+        </strong>
+    </td>
+
+    <td>
+        {{ sheet.teacher_subject.class_arm }}
+    </td>
+
+    <td>
+        {{ sheet.teacher_subject.subject }}
+    </td>
+
+    <td>
+        {{ sheet.teacher_subject.teacher.user.get_full_name }}
+    </td>
+
+    <td class="mono">
+        {{ sheet.results.values_list|length }}
+    </td>
+
+    <td>
+        {% include "results/partials/status_switch.html" %}
+    </td>
+
+    <td class="action-cell">
+
+        {% if not sheet.published %}
+
+            <a
+                href="{% url 'results:edit_result_sheet' result_sheet_id=sheet.id %}"
+                class="btn-ghost"
+            >
+                <i class="fas fa-edit"></i>
+                Edit
+            </a>
+
+        {% endif %}
+
+        <a
+            href="{% url 'results:result_sheet' result_sheet_id=sheet.id %}"
+            class="btn-ghost"
+        >
+            <i class="fas fa-eye"></i>
+            View
+        </a>
+
+    </td>
+
+</tr>
+
+{% empty %}
+
+<tr>
+
+    <td
+        colspan="9"
+        class="text-center empty-row"
+    >
+        No result sheets found for this term.
+    </td>
+
+</tr>
+
+{% endfor %}
