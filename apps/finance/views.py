@@ -39,6 +39,8 @@ def get_active_term(academic_session):
     return term or AcademicTerm.objects.filter(academic_session=academic_session).order_by("start_date").first()
 
 @login_required
+
+
 def finance_dashboard(request):
 
     
