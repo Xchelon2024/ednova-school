@@ -1,27 +1,30 @@
+<<<<<<< HEAD
+
 
 
 
 databases:
-  - name: mysitedb
+  - name: configdb
     plan: free
-    databaseName: mysite
-    user: mysite
+    databaseName: config
+    user: config
 
 services:
   - type: web
     plan: free
-    name: mysite
+    name: config
     runtime: python
     buildCommand: 'bash build.sh'
-    startCommand: 'python -m gunicorn mysite.asgi:application -k uvicorn.workers.UvicornWorker'
+    startCommand: 'python -m unicorn config.asgi:application -k uvicorn.workers.UvicornWorker'
     envVars:
       - key: DATABASE_URL
         fromDatabase:
-          name: mysitedb
+          name: configdb
           property: connectionString
       - key: SECRET_KEY
         generateValue: true
       - key: WEB_CONCURRENCY
         value: 4
+
       - key: PYTHON_VERSION
         value: 3.12.7
