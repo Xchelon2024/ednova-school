@@ -155,9 +155,10 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
-from whitenoise.storage import CompressedManifestStaticFilesStorage
 
-class LenientManifestStaticFilesStorage(CompressedManifestStaticFilesStorage):
+from whitenoise.storage import CompressedStaticFilesStorage
+
+class LenientManifestStaticFilesStorage(CompressedStaticFilesStorage):
     manifest_strict = False
 
 STATIC_URL = '/static/'
