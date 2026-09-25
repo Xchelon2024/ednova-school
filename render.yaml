@@ -10,7 +10,8 @@ services:
     name: config
     runtime: python
     buildCommand: 'bash build.sh'
-    startCommand: 'python -m gunicorn config.asgi:application -k uvicorn.workers.UvicornWorker'
+    
+    startCommand: 'gunicorn config.wsgi:application'
     envVars:
       - key: DATABASE_URL
         fromDatabase:
