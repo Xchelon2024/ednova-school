@@ -1,87 +1,71 @@
 {% extends "base.html" %} {% block content %}
 
 <div class="container-fluid">
+
+  <div class="page-heading">
+    <div class="page-heading-copy">
+      <span class="page-icon"><i class="fas fa-file-invoice" aria-hidden="true"></i></span>
+      <div>
+        <p class="eyebrow mb-1">Finance</p>
+        <h1 class="h3 mb-1">Generate Student Invoices</h1>
+      </div>
+    </div>
+  </div>
+
   <div class="row justify-content-center">
     <div class="col-md-7">
-      <div class="card shadow">
-        <div class="card-header">
-          <strong> Generate Student Invoices </strong>
+      <div class="panel text-center">
+        <h4 class="mb-3">{{ fee_structure.name }}</h4>
+
+        <p class="text-muted">
+          {{ fee_structure.academic_class }} —
+          {{ fee_structure.academic_term.name }} —
+          {{ fee_structure.academic_session }}
+        </p>
+
+        <hr>
+
+        <div class="row mb-4">
+          <div class="col-md-4">
+            <h5>{{ student_count }}</h5>
+            <small class="text-muted">Students</small>
+          </div>
+          <div class="col-md-4">
+            <h5>{{ existing_count }}</h5>
+            <small class="text-muted">Already Invoiced</small>
+          </div>
+          <div class="col-md-4">
+            <h5 class="text-success">{{ new_count }}</h5>
+            <small class="text-muted">New Invoices</small>
+          </div>
         </div>
 
-        <div class="card-body text-center">
-          <h4 class="mb-3">{{ fee_structure.name }}</h4>
+        {% if new_count > 0 %}
+        <div class="alert alert-primary">
+          <i class="fas fa-info-circle"></i>
+          This will generate <strong>{{ new_count }}</strong> new invoice(s). Existing invoices will not be duplicated.
+        </div>
 
-          <p class="text-muted">
-            {{ fee_structure.academic_class }} —
-            {{fee_structure.academic_term.name }} —
-            {{fee_structure.academic_session }}
-          </p>
-
-          <hr />
-
-          <div class="row mb-4">
-            <div class="col-md-4">
-              <h5>{{ student_count }}</h5>
-
-              <small class="text-muted"> Students </small>
-            </div>
-
-            <div class="col-md-4">
-              <h5>{{ existing_count }}</h5>
-
-              <small class="text-muted"> Already Invoiced </small>
-            </div>
-
-            <div class="col-md-4">
-              <h5 class="text-success">{{ new_count }}</h5>
-
-              <small class="text-muted"> New Invoices </small>
-            </div>
-          </div>
-
-          {% if new_count > 0 %}
-
-          <div class="alert alert-info">
-            <i class="fas fa-info-circle"></i>
-
-            This will generate
-            <strong> {{ new_count }} </strong>
-            new invoice(s). Existing invoices will not be duplicated.
-          </div>
-
-          <form method="post">
-            {% csrf_token %}
-
-            <a
-              href="{% url 'finance:fee_structure_detail' fee_structure.id %}"
-              class="btn btn-secondary"
-            >
-              Cancel
-            </a>
-
-            <button type="submit" class="btn btn-success">
-              <i class="fas fa-file-invoice"></i>
-              Generate {{ new_count }} Invoice(s)
-            </button>
-          </form>
-
-          {% else %}
-
-          <div class="alert alert-success">
-            <i class="fas fa-check-circle"></i>
-
-            All students already have invoices for this fee structure.
-          </div>
-
-          <a
-            href="{% url 'finance:fee_structure_detail' fee_structure.id %}"
-            class="btn btn-primary"
-          >
-            Back to Fee Structure
+        <form method="post">
+          {% csrf_token %}
+          <a href="{% url 'finance:fee_structure_detail' fee_structure.id %}" class="btn btn-light">
+            Cancel
           </a>
+          <button type="submit" class="btn btn-success">
+            <i class="fas fa-file-invoice"></i> Generate {{ new_count }} Invoice(s)
+          </button>
+        </form>
 
-          {% endif %}
+        {% else %}
+        <div class="alert alert-success">
+          <i class="fas fa-check-circle"></i>
+          All students already have invoices for this fee structure.
         </div>
+
+        <a href="{% url 'finance:fee_structure_detail' fee_structure.id %}" class="btn btn-primary">
+          Back to Fee Structure
+        </a>
+        {% endif %}
       </div>
     </div>
   </div>
