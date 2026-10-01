@@ -4,360 +4,171 @@
 
 <div class="container-fluid">
 
-    <!-- HEADER -->
-    <div class="d-flex justify-content-between align-items-center mb-4">
+  <div class="page-heading">
+    <div class="page-heading-copy">
+      <span class="page-icon"><i class="fas fa-exclamation-triangle" aria-hidden="true"></i></span>
+      <div>
+        <p class="eyebrow mb-1">Finance</p>
+        <h1 class="h3 mb-1">Outstanding Fees Report</h1>
+        <p class="text-muted mb-0">{{ academic_session }}</p>
+      </div>
+    </div>
+    <div class="heading-actions">
+      <a href="{% url 'finance:dashboard' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="fas fa-arrow-left"></i> Finance Dashboard
+      </a>
+    </div>
+  </div>
 
-        <div>
-            <h3 class="fw-bold mb-1">
-                Outstanding Fees Report
-            </h3>
-
-            <div class="text-muted">
-                {{ academic_session }}
-            </div>
-        </div>
-
-        <a
-            href="{% url 'finance:dashboard' %}"
-            class="btn btn-primary btn-sm"
-        >
-            <i class="fas fa-arrow-left"></i>
-            Finance Dashboard
-        </a>
-
+  <!-- FILTERS -->
+  <div class="panel mb-4">
+    <div class="panel-header">
+      <h2 class="h6 mb-0 section-title"><i class="fas fa-filter" aria-hidden="true"></i><span>Report Filters</span></h2>
     </div>
 
-
-    <!-- FILTERS -->
-
-    <div class="card shadow-sm mb-4">
-
-        <div class="card-header">
-            <strong>Report Filters</strong>
+    <form method="get">
+      <div class="row align-items-end g-2">
+        <div class="col-md-3">
+          <label class="fw-bold">Term</label>
+          <select name="term" class="form-control">
+            <option value="">All Terms</option>
+            {% for term in terms %}
+            <option value="{{ term.id }}" {% if selected_term_id == term.id|stringformat:"s" %}selected{% endif %}>
+              {{ term.name }} Term
+            </option>
+            {% endfor %}
+          </select>
         </div>
 
-        <div class="card-body">
-
-            <form method="get">
-
-                <div class="row align-items-end">
-
-                    <div class="col-md-3">
-                        <label class="font-weight-bold">
-                            Term
-                        </label>
-
-                        <select name="term" class="form-control">
-
-                            <option value="">
-                                All Terms
-                            </option>
-
-                            {% for term in terms %}
-
-                            <option
-                                value="{{ term.id }}"
-                                {% if selected_term_id == term.id|stringformat:"s" %}
-                                    selected
-                                {% endif %}
-                            >
-                                {{ term.name }} Term
-                            </option>
-
-                            {% endfor %}
-
-                        </select>
-                    </div>
-
-
-                    <div class="col-md-3">
-                        <label class="font-weight-bold">
-                            Class
-                        </label>
-
-                        <select name="class_id" class="form-control">
-
-                            <option value="">
-                                All Classes
-                            </option>
-
-                            {% for class in classes %}
-
-                            <option
-                                value="{{ class.id }}"
-                                {% if selected_class_id == class.id|stringformat:"s" %}
-                                    selected
-                                {% endif %}
-                            >
-                                {{ class.name }}
-                            </option>
-
-                            {% endfor %}
-
-                        </select>
-                    </div>
-
-
-                    <div class="col-md-4">
-                        <label class="font-weight-bold">
-                            Search
-                        </label>
-
-                        <input
-                            type="text"
-                            name="q"
-                            value="{{ search }}"
-                            class="form-control"
-                            placeholder="Student, admission number or invoice..."
-                        >
-                    </div>
-
-
-                    <div class="col-md-2">
-
-                        <button
-                            type="submit"
-                            class="btn btn-primary btn-block"
-                        >
-                            <i class="fas fa-search"></i>
-                            Filter
-                        </button>
-
-                    </div>
-
-                </div>
-
-            </form>
-
+        <div class="col-md-3">
+          <label class="fw-bold">Class</label>
+          <select name="class_id" class="form-control">
+            <option value="">All Classes</option>
+            {% for class in classes %}
+            <option value="{{ class.id }}" {% if selected_class_id == class.id|stringformat:"s" %}selected{% endif %}>
+              {{ class.name }}
+            </option>
+            {% endfor %}
+          </select>
         </div>
 
+        <div class="col-md-4">
+          <label class="fw-bold">Search</label>
+          <input type="text" name="q" value="{{ search }}" class="form-control" placeholder="Student, admission number or invoice...">
+        </div>
+
+        <div class="col-md-2">
+          <button type="submit" class="btn btn-primary w-100">
+            <i class="fas fa-search"></i> Filter
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+
+  <!-- SUMMARY -->
+  <div class="row g-3 mb-4">
+    <div class="col-12 col-sm-6 col-xl-3">
+      <article class="metric-card metric-primary">
+        <div class="metric-top">
+          <span class="metric-label">Students Owing</span>
+          <span class="metric-icon"><i class="fas fa-users" aria-hidden="true"></i></span>
+        </div>
+        <div class="metric-value">{{ student_count }}</div>
+      </article>
     </div>
 
-
-    <!-- SUMMARY -->
-
-    <div class="row mb-4">
-
-        <div class="col-md-3 mb-3">
-
-            <div class="card shadow-sm border-left-primary h-100">
-                <div class="card-body">
-
-                    <div class="text-muted small">
-                        STUDENTS OWING
-                    </div>
-
-                    <h3 class="fw-bold">
-                        {{ student_count }}
-                    </h3>
-
-                </div>
-            </div>
-
+    <div class="col-12 col-sm-6 col-xl-3">
+      <article class="metric-card metric-primary">
+        <div class="metric-top">
+          <span class="metric-label">Billed</span>
+          <span class="metric-icon"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i></span>
         </div>
-
-
-        <div class="col-md-3 mb-3">
-
-            <div class="card shadow-sm border-left-primary h-100">
-                <div class="card-body">
-
-                    <div class="text-muted small">
-                        BILLED
-                    </div>
-
-                    <h3 class="fw-bold">
-                        ₦{{ total_billed|floatformat:2 }}
-                    </h3>
-
-                </div>
-            </div>
-
-        </div>
-
-
-        <div class="col-md-3 mb-3">
-
-            <div class="card shadow-sm border-left-success h-100">
-                <div class="card-body">
-
-                    <div class="text-muted small">
-                        PAID
-                    </div>
-
-                    <h3 class="fw-bold text-success">
-                        ₦{{ total_paid|floatformat:2 }}
-                    </h3>
-
-                </div>
-            </div>
-
-        </div>
-
-
-        <div class="col-md-3 mb-3">
-
-            <div class="card shadow-sm border-left-danger h-100">
-                <div class="card-body">
-
-                    <div class="text-muted small">
-                        OUTSTANDING
-                    </div>
-
-                    <h3 class="fw-bold text-danger">
-                        ₦{{ total_outstanding|floatformat:2 }}
-                    </h3>
-
-                </div>
-            </div>
-
-        </div>
-
+        <div class="metric-value">&#8358;{{ total_billed|floatformat:2 }}</div>
+      </article>
     </div>
 
-
-    <!-- REPORT TABLE -->
-
-    <div class="card shadow-sm">
-
-        <div class="card-header d-flex justify-content-between align-items-center">
-
-            <strong>
-                Students With Outstanding Fees
-            </strong>
-
-            <span class="text-muted">
-                {{ invoices|length }} record{{ invoices|length|pluralize }}
-            </span>
-
+    <div class="col-12 col-sm-6 col-xl-3">
+      <article class="metric-card metric-success">
+        <div class="metric-top">
+          <span class="metric-label">Paid</span>
+          <span class="metric-icon"><i class="fas fa-check-circle" aria-hidden="true"></i></span>
         </div>
-
-        <div class="card-body">
-
-            <div class="table-responsive">
-
-                <table class="table table-bordered table-hover">
-
-                    <thead>
-                        <tr>
-                            <th>#</th>
-                            <th>Student</th>
-                            <th>Admission No.</th>
-                            <th>Class</th>
-                            <th>Term</th>
-                            <th>Invoice</th>
-                            <th>Billed</th>
-                            <th>Paid</th>
-                            <th>Outstanding</th>
-                            <th>Status</th>
-                            <th>Action</th>
-                        </tr>
-                    </thead>
-
-                    <tbody>
-
-                        {% for invoice in invoices %}
-
-                        <tr>
-
-                            <td>
-                                {{ forloop.counter }}
-                            </td>
-
-                            <td>
-                                <strong>
-                                    {{ invoice.student.user.get_full_name }}
-                                </strong>
-                            </td>
-
-                            <td>
-                                {{ invoice.student.registration_number }}
-                            </td>
-
-                            <td>
-                                {{ invoice.student.class_arm }}
-                            </td>
-
-                            <td>
-                                {{ invoice.fee_structure.academic_term.name }}
-                            </td>
-
-                            <td>
-                                {{ invoice.invoice_number }}
-                            </td>
-
-                            <td>
-                                ₦{{ invoice.total_amount|floatformat:2 }}
-                            </td>
-
-                            <td>
-                                ₦{{ invoice.amount_paid|floatformat:2 }}
-                            </td>
-
-                            <td class="font-weight-bold text-danger">
-                                ₦{{ invoice.balance|floatformat:2 }}
-                            </td>
-
-                            <td>
-
-                                {% if invoice.status == "partial" %}
-
-                                    <span class="badge badge-warning">
-                                        Partial
-                                    </span>
-
-                                {% else %}
-
-                                    <span class="badge badge-danger">
-                                        Unpaid
-                                    </span>
-
-                                {% endif %}
-
-                            </td>
-
-                            <td>
-
-                                <a
-                                    href="{% url 'finance:invoice_detail' invoice.id %}"
-                                    class="btn btn-primary btn-sm"
-                                >
-                                    View
-                                </a>
-
-                            </td>
-
-                        </tr>
-
-                        {% empty %}
-
-                        <tr>
-
-                            <td
-                                colspan="11"
-                                class="text-center py-5 text-muted"
-                            >
-                                <i class="fas fa-check-circle fa-2x mb-2"></i>
-
-                                <div>
-                                    No outstanding fees found.
-                                </div>
-
-                            </td>
-
-                        </tr>
-
-                        {% endfor %}
-
-                    </tbody>
-
-                </table>
-
-            </div>
-
-        </div>
-
+        <div class="metric-value">&#8358;{{ total_paid|floatformat:2 }}</div>
+      </article>
     </div>
+
+    <div class="col-12 col-sm-6 col-xl-3">
+      <article class="metric-card metric-danger">
+        <div class="metric-top">
+          <span class="metric-label">Outstanding</span>
+          <span class="metric-icon"><i class="fas fa-exclamation-circle" aria-hidden="true"></i></span>
+        </div>
+        <div class="metric-value">&#8358;{{ total_outstanding|floatformat:2 }}</div>
+      </article>
+    </div>
+  </div>
+
+  <!-- REPORT TABLE -->
+  <div class="panel">
+    <div class="panel-header">
+      <h2 class="h6 mb-0 section-title"><i class="fas fa-table" aria-hidden="true"></i><span>Students With Outstanding Fees</span></h2>
+      <span class="text-muted">{{ invoices|length }} record{{ invoices|length|pluralize }}</span>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table align-middle mb-0">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Student</th>
+            <th>Admission No.</th>
+            <th>Class</th>
+            <th>Term</th>
+            <th>Invoice</th>
+            <th>Billed</th>
+            <th>Paid</th>
+            <th>Outstanding</th>
+            <th>Status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+
+        <tbody>
+          {% for invoice in invoices %}
+          <tr>
+            <td>{{ forloop.counter }}</td>
+            <td><strong>{{ invoice.student.user.get_full_name }}</strong></td>
+            <td>{{ invoice.student.registration_number }}</td>
+            <td>{{ invoice.student.class_arm }}</td>
+            <td>{{ invoice.fee_structure.academic_term.name }}</td>
+            <td>{{ invoice.invoice_number }}</td>
+            <td>&#8358;{{ invoice.total_amount|floatformat:2 }}</td>
+            <td>&#8358;{{ invoice.amount_paid|floatformat:2 }}</td>
+            <td class="fw-bold text-danger">&#8358;{{ invoice.balance|floatformat:2 }}</td>
+            <td>
+              {% if invoice.status == "partial" %}
+              <span class="badge text-bg-warning">Partial</span>
+              {% else %}
+              <span class="badge text-bg-danger">Unpaid</span>
+              {% endif %}
+            </td>
+            <td>
+              <a href="{% url 'finance:invoice_detail' invoice.id %}" class="btn btn-primary btn-sm">View</a>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="11" class="text-center py-5 text-muted">
+              <i class="fas fa-check-circle fa-2x mb-2"></i>
+              <div>No outstanding fees found.</div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
 
 </div>
 
