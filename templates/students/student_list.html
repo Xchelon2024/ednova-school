@@ -1,112 +1,597 @@
-{% extends "base.html" %} {% block content %}
+{% extends "base.html" %} {% load static %} {% block content %}
 
 <div class="container-fluid">
-
-
-        <!-- HEADER -->
-
-    <div class="d-flex justify-content-between align-items-center mb-4">
-
-        <div>
-
-            <h3 class="dash-title mb-1">
-                Student Directory
-            </h3>
-
-            <div class="dash-subtitle">
-                {{ academic_session }}
-            </div>
-
-        </div>
-
-        <div>
-            <a href="{% url 'dashboard' %}" class="btn btn-sm btn-outline-secondary">
-                <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
-            </a>
-             <a href="{% url 'students:student-admission' %}" class="btn btn-primary btn-sm" >
-              Add Student
-            </a>
-        </div>
-
+  <!-- Header -->
+  <div class="d-flex justify-content-between align-items-center mb-4">
+    <div>
+      <a href="{% url 'students:student_list' %}" class="text-decoration-none">
+        <i class="fas fa-arrow-left"></i>
+        Back to Students
+      </a>
     </div>
-  <!-- DataTales Example -->
 
-  <div class="card shadow">
-    <div class="card-header"></div>
+    <div>
+      <a href="{% url 'students:student_update' pk=student.pk %}" class="btn btn-primary btn-sm">
+        <i class="fas fa-edit"></i> Edit Student
+      </a>
+    </div>
+  </div>
 
-    <div class="card-body">
-      <div class="table-responsive">
-        <table
-          class="datatable table table-striped table-hover"
-          id="multi-filter-select"
-        >
-          <thead>
+  <div class="row">
+    <!-- LEFT PROFILE CARD -->
+
+    <div class="col-lg-3">
+      <div class="card shadow">
+        <div class="card-body text-center">
+          {% if student.passport %}
+          <img
+            src="{{ student.passport.url }}"
+            class="rounded-circle img-fluid mb-3"
+            style="width: 170px; height: 170px; object-fit: cover"
+          />
+          {% else %}
+          <img
+            src="{% static 'assets/img/profile.jpg' %}"
+            class="rounded-circle img-fluid mb-3"
+            style="width: 170px; height: 170px; object-fit: cover"
+          />
+          {% endif %}
+
+          <h4 class="mb-1">{{ student.user.get_full_name }}</h4>
+
+          <p class="text-muted mb-2">{{ student.registration_number }}</p>
+
+          <span class="badge bg-primary"> {{ student.academic_class }} </span>
+
+          <br /><br />
+
+          <table class="table table-sm">
             <tr>
-              <th>ID</th>
-
-              <th>Name</th>
-
-              <th>Class</th>
-
-              <th>Phone</th>
-
-              <th>Status</th>
-              <th width="120">Actions</th>
+              <th>Session</th>
+              <td>{{ student.academic_session }}</td>
             </tr>
-          </thead>
 
-          <tbody>
-            {% for student in students %}
-            <tr
-              class="clickable-row"
-              data-href="{% url 'students:student_detail' student.pk %}"
-              style="cursor: pointer"
-            >
-              <td>{{ student.registration_number }}</td>
+            <tr>
+              <th>Class Arm</th>
+              <td>{{ student.class_arm }}</td>
+            </tr>
 
-              <td>{{ student.user.get_full_name }}</td>
+            <tr>
+              <th>Status</th>
 
-              <td>{{ student.academic_class }}</td>
-
-              <td>{{ student.guardian_phone }}</td>
               <td>
-                {% if student.is_active %}
+                {% if student.active %}
                 <span class="badge bg-success">Active</span>
                 {% else %}
                 <span class="badge bg-danger">Inactive</span>
                 {% endif %}
               </td>
-              <td onclick="event.stopPropagation()">
-                <div class="btn-group btn-group-sm">
-                  <a
-                    href="{% url 'students:student_detail' student.pk %}"
-                    class="btn btn-info"
-                  >
-                    <i class="fas fa-eye"></i>
-                  </a>
-
-                  <a href="{% url 'students:student_update' pk=student.pk %}" class="btn btn-warning">
-                    <i class="fas fa-edit"></i>
-                  </a>
-
-
-                </div>
-              </td>
             </tr>
-            {% empty %}
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN -->
+
+    <div class="col-lg-9">
+      <!-- Tabs -->
+
+      <ul class="nav nav-tabs mb-4">
+        <li class="nav-item">
+          <button
+            class="nav-link active"
+            data-bs-toggle="tab"
+            data-bs-target="#personal"
+          >
+            Personal Information
+          </button>
+        </li>
+
+        <li class="nav-item">
+          <button
+            class="nav-link"
+            data-bs-toggle="tab"
+            data-bs-target="#family"
+          >
+            Family Information
+          </button>
+        </li>
+
+        <li class="nav-item">
+          <button
+            class="nav-link"
+            data-bs-toggle="tab"
+            data-bs-target="#academic"
+          >
+            Academic Information
+          </button>
+        </li>
+        <li class="nav-item">
+  <button
+    class="nav-link"
+    data-bs-toggle="tab"
+    data-bs-target="#finance"
+  >
+    Financial Status
+  </button>
+</li>
+      </ul>
+
+      <div class="tab-content">
+        <!-- PERSONAL TAB -->
+
+        <div class="tab-pane fade show active" id="personal">
+          <!-- Basic -->
+
+          <div class="card shadow mb-3">
+            <div class="card-header d-flex justify-content-between">
+              <strong>Basic Details</strong>
+
+              <a href="#">
+                <i class="fas fa-edit"></i>
+              </a>
+            </div>
+
+            <div class="card-body">
+              <div class="row">
+                <div class="col-md-4">
+                  <small class="text-muted">First Name</small>
+                  <h6>{{ student.user.first_name }}</h6>
+                </div>
+
+                <div class="col-md-4">
+                  <small class="text-muted">Last Name</small>
+                  <h6>{{ student.user.last_name }}</h6>
+                </div>
+
+                <div class="col-md-4">
+                  <small class="text-muted">Gender</small>
+                  <h6>{{ student.gender }}</h6>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admission -->
+
+          <div class="card shadow mb-3">
+            <div class="card-header d-flex justify-content-between">
+              <strong>Admission Details</strong>
+
+              <a href="#">
+                <i class="fas fa-edit"></i>
+              </a>
+            </div>
+
+            <div class="card-body">
+              <div class="row">
+                <div class="col-md-4">
+                  <small class="text-muted">Registration Number</small>
+                  <h6>{{ student.registration_number }}</h6>
+                </div>
+
+                <div class="col-md-4">
+                  <small class="text-muted">Admission Number</small>
+                  <h6>{{ student.admission_number }}</h6>
+                </div>
+
+                <div class="col-md-4">
+                  <small class="text-muted">Admission Date</small>
+                  <h6>{{ student.admission_date }}</h6>
+                </div>
+
+                <div class="col-md-4 mt-4">
+                  <small class="text-muted">Session</small>
+                  <h6>{{ student.academic_session }}</h6>
+                </div>
+
+                <div class="col-md-4 mt-4">
+                  <small class="text-muted">Class</small>
+                  <h6>{{ student.academic_class }}</h6>
+                </div>
+
+                <div class="col-md-4 mt-4">
+                  <small class="text-muted">Arm</small>
+                  <h6>{{ student.class_arm }}</h6>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Personal -->
+
+          <div class="card shadow">
+            <div class="card-header">
+              <strong>Personal Details</strong>
+            </div>
+
+            <div class="card-body">
+              <div class="row">
+                <div class="col-md-4">
+                  <small>Date of Birth</small>
+                  <h6>{{ student.date_of_birth }}</h6>
+                </div>
+
+                <div class="col-md-4">
+                  <small>State</small>
+                  <h6>{{ student.state_of_origin }}</h6>
+                </div>
+
+                <div class="col-md-4">
+                  <small>Local Government</small>
+                  <h6>{{ student.local_government }}</h6>
+                </div>
+
+                <div class="col-md-4 mt-4">
+                  <small>Religion</small>
+                  <h6>{{ student.religion }}</h6>
+                </div>
+
+                <div class="col-md-4 mt-4">
+                  <small>Blood Group</small>
+                  <h6>{{ student.blood_group }}</h6>
+                </div>
+
+                <div class="col-md-4 mt-4">
+                  <small>Genotype</small>
+                  <h6>{{ student.genotype }}</h6>
+                </div>
+
+                <div class="col-12 mt-4">
+                  <small>Address</small>
+                  <h6>{{ student.address }}</h6>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- FAMILY TAB -->
+
+        <div class="tab-pane fade" id="family">
+          <div class="card shadow">
+            <div class="card-header">
+              <strong>Guardian Information</strong>
+            </div>
+
+            <div class="card-body">
+              <div class="row">
+                <div class="col-md-6">
+                  <small>Name</small>
+                  <h6>{{ student.guardian_name }}</h6>
+                </div>
+
+                <div class="col-md-6">
+                  <small>Relationship</small>
+                  <h6>{{ student.guardian_relationship }}</h6>
+                </div>
+
+                <div class="col-md-6 mt-4">
+                  <small>Phone</small>
+                  <h6>{{ student.guardian_phone }}</h6>
+                </div>
+
+                <div class="col-md-6 mt-4">
+                  <small>Email</small>
+                  <h6>{{ student.guardian_email }}</h6>
+                </div>
+
+                <div class="col-12 mt-4">
+                  <small>Address</small>
+                  <h6>{{ student.guardian_address }}</h6>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+
+        <!-- FINANCIAL STATUS TAB -->
+
+<div class="tab-pane fade" id="finance">
+
+  {% if current_term %}
+
+  <!-- TERM HEADER -->
+
+  <div class="card shadow mb-4">
+
+    <div class="card-body">
+
+      <div class="d-flex justify-content-between align-items-center">
+
+        <div>
+          <small class="text-muted">
+            Current Academic Period
+          </small>
+
+          <h5 class="mb-0">
+            {{ academic_session }} · {{ current_term }}
+          </h5>
+        </div>
+
+        {% if outstanding <= 0 %}
+          <span class="badge bg-success fs-6">
+            Fees Cleared
+          </span>
+        {% else %}
+          <span class="badge bg-danger fs-6">
+            Outstanding Fees
+          </span>
+        {% endif %}
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+  <!-- FINANCIAL SUMMARY -->
+
+  <div class="row mb-4">
+
+    <div class="col-md-4 mb-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+
+          <small class="text-muted">
+            Total Billed
+          </small>
+
+          <h3 class="fw-bold mt-2 mb-0">
+            ₦{{ total_billed|floatformat:2 }}
+          </h3>
+
+        </div>
+      </div>
+    </div>
+
+
+    <div class="col-md-4 mb-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+
+          <small class="text-muted">
+            Amount Paid
+          </small>
+
+          <h3 class="fw-bold text-success mt-2 mb-0">
+            ₦{{ total_paid|floatformat:2 }}
+          </h3>
+
+        </div>
+      </div>
+    </div>
+
+
+    <div class="col-md-4 mb-3">
+      <div class="card border-0 shadow-sm h-100">
+        <div class="card-body">
+
+          <small class="text-muted">
+            Outstanding
+          </small>
+
+          <h3
+            class="fw-bold mt-2 mb-0
+            {% if outstanding > 0 %}
+              text-danger
+            {% else %}
+              text-success
+            {% endif %}
+            "
+          >
+            ₦{{ outstanding|floatformat:2 }}
+          </h3>
+
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+
+  <!-- CURRENT INVOICES -->
+
+  <div class="card shadow">
+
+    <div class="card-header d-flex justify-content-between align-items-center">
+
+      <strong>
+        Current Term Invoices
+      </strong>
+
+      <span class="badge bg-secondary">
+        {{ current_invoices|length }}
+      </span>
+
+    </div>
+
+
+    <div class="card-body p-0">
+
+      {% if current_invoices %}
+
+      <div class="table-responsive">
+
+        <table class="table table-hover align-middle mb-0">
+
+          <thead class="table-light">
 
             <tr>
-              <td colspan="6" class="text-center">No students found.</td>
+              <th>Invoice</th>
+              <th>Fee Structure</th>
+              <th>Issued</th>
+              <th>Amount</th>
+              <th>Paid</th>
+              <th>Balance</th>
+              <th>Status</th>
+            </tr>
+
+          </thead>
+
+          <tbody>
+
+            {% for invoice in current_invoices %}
+
+            <tr>
+
+              <td>
+                <strong>
+                  {{ invoice.invoice_number }}
+                </strong>
+              </td>
+
+              <td>
+                {{ invoice.fee_structure }}
+              </td>
+
+              <td>
+                {{ invoice.issue_date|date:"d M Y" }}
+              </td>
+
+              <td>
+                ₦{{ invoice.total_amount|floatformat:2 }}
+              </td>
+
+              <td class="text-success">
+                ₦{{ invoice.amount_paid|floatformat:2 }}
+              </td>
+
+              <td
+                class="
+                {% if invoice.balance > 0 %}
+                  text-danger fw-bold
+                {% else %}
+                  text-success
+                {% endif %}
+                "
+              >
+                ₦{{ invoice.balance|floatformat:2 }}
+              </td>
+
+              <td>
+
+                {% if invoice.status == "paid" %}
+
+                  <span class="badge bg-success">
+                    Paid
+                  </span>
+
+                {% elif invoice.status == "partial" %}
+
+                  <span class="badge bg-warning text-dark">
+                    Partial
+                  </span>
+
+                {% else %}
+
+                  <span class="badge bg-danger">
+                    Unpaid
+                  </span>
+
+                {% endif %}
+
+              </td>
+
             </tr>
 
             {% endfor %}
+
           </tbody>
+
         </table>
+
+      </div>
+
+      {% else %}
+
+      <div class="text-center py-5">
+
+        <i class="fas fa-file-invoice-dollar fa-3x text-muted mb-3"></i>
+
+        <h5>
+          No invoices
+        </h5>
+
+        <p class="text-muted mb-0">
+          No invoice has been generated for this student
+          for the current term.
+        </p>
+
+      </div>
+
+      {% endif %}
+
+    </div>
+
+  </div>
+
+
+  {% else %}
+
+  <div class="alert alert-warning">
+
+    <strong>
+      No active academic term.
+    </strong>
+
+    The financial status will appear here once the administrator
+    sets an active academic session and term.
+
+  </div>
+
+  {% endif %}
+
+</div>
+        <!-- ACADEMICS TAB -->
+
+        <div class="tab-pane fade" id="academic">
+          <div class="card shadow">
+            <div class="card-header">
+              <strong>Registered Subjects</strong>
+            </div>
+
+            <div class="card-body">
+              <table class="table table-bordered">
+                <thead>
+                  <tr>
+                    <th>#</th>
+
+                    <th>Subject</th>
+
+                    <th>Category</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {% for item in student.subjects.all %}
+
+                  <tr>
+                    <td>{{ forloop.counter }}</td>
+
+                    <td>{{ item.class_subject.subject }}</td>
+
+                    <td>{{ item.class_subject.subject.category }}</td>
+                  </tr>
+
+                  {% empty %}
+
+                  <tr>
+                    <td colspan="3">No Subjects Assigned</td>
+                  </tr>
+
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
 </div>
-
-
 
 {% endblock %}
