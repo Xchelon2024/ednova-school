@@ -1,96 +1,100 @@
 {% extends "base.html" %} {% block content %}
 
 <div class="container-fluid finance-page">
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-      <h3 class="fw-bold mb-1">{{ fee_structure.name }}</h3>
-      <p class="text-muted mb-0">
-        {{ fee_structure.academic_class }} — {{ fee_structure.academic_term.name }} — {{ fee_structure.academic_session }}
-      </p>
+
+  <div class="page-heading">
+    <div class="page-heading-copy">
+      <span class="page-icon"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i></span>
+      <div>
+        <p class="eyebrow mb-1">Finance</p>
+        <h1 class="h3 mb-1">{{ fee_structure.name }}</h1>
+        <p class="text-muted mb-0">
+          {{ fee_structure.academic_class }} — {{ fee_structure.academic_term.name }} — {{ fee_structure.academic_session }}
+        </p>
+      </div>
     </div>
-
-    <div class="d-flex gap-2 flex-wrap">
-      <a
-        href="{% url 'finance:fee_structure_list' %}"
-        class="btn btn-outline-secondary"
-      >
-        ← Back
+    <div class="heading-actions">
+      <a href="{% url 'finance:fee_structure_list' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="fas fa-arrow-left"></i> Back
       </a>
-
-      <a
-        href="{% url 'finance:generate_invoices' fee_structure_id=fee_structure.id %}"
-        class="btn btn-primary"
-      >
-        <i class="fas fa-file-invoice"></i>
-        Generate Invoices
+      <a href="{% url 'finance:generate_invoices' fee_structure_id=fee_structure.id %}" class="btn btn-primary btn-sm">
+        <i class="fas fa-file-invoice"></i> Generate Invoices
       </a>
-
-      <a
-        href="{% url 'finance:invoice_list' %}?term={{ fee_structure.academic_term.id }}"
-        class="btn btn-outline-primary"
-      >
-        <i class="fas fa-list"></i>
-        View Invoices
+      <a href="{% url 'finance:invoice_list' %}?term={{ fee_structure.academic_term.id }}" class="btn btn-outline-secondary btn-sm">
+        <i class="fas fa-list"></i> View Invoices
       </a>
     </div>
   </div>
 
-  <div class="row">
-    <div class="col-md-4 mb-4">
-      <div class="stat-card primary">
-        <div class="stat-label">Total Fee</div>
-        <div class="stat-value">₦{{ total|floatformat:2 }}</div>
-      </div>
+  <div class="row g-3">
+    <div class="col-12 col-sm-6 col-xl-4">
+      <article class="metric-card metric-primary">
+        <div class="metric-top">
+          <span class="metric-label">Total Fee</span>
+          <span class="metric-icon"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i></span>
+        </div>
+        <div class="metric-value">&#8358;{{ total|floatformat:2 }}</div>
+      </article>
     </div>
-    <div class="col-md-4 mb-4">
-      <div class="stat-card">
-        <div class="stat-label">Students</div>
-        <div class="stat-value">{{ student_count }}</div>
-      </div>
+
+    <div class="col-12 col-sm-6 col-xl-4">
+      <article class="metric-card">
+        <div class="metric-top">
+          <span class="metric-label">Students</span>
+          <span class="metric-icon"><i class="fas fa-users" aria-hidden="true"></i></span>
+        </div>
+        <div class="metric-value">{{ student_count }}</div>
+      </article>
     </div>
-    <div class="col-md-4 mb-4">
-      <div class="stat-card success">
-        <div class="stat-label">Invoices Generated</div>
-        <div class="stat-value">{{ invoice_count }}</div>
-      </div>
+
+    <div class="col-12 col-sm-6 col-xl-4">
+      <article class="metric-card metric-success">
+        <div class="metric-top">
+          <span class="metric-label">Invoices Generated</span>
+          <span class="metric-icon"><i class="fas fa-check-circle" aria-hidden="true"></i></span>
+        </div>
+        <div class="metric-value">{{ invoice_count }}</div>
+      </article>
     </div>
   </div>
 
-  <div class="panel panel-shadow">
-    <div class="panel-header"><strong>Fee Breakdown</strong></div>
-    <div class="panel-body">
-      <table class="data-table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Description</th>
-            <th>Amount</th>
-          </tr>
-        </thead>
-
-        <tbody>
-          {% for item in items %}
-          <tr>
-            <td>{{ forloop.counter }}</td>
-            <td>{{ item.name }}</td>
-            <td class="mono">₦{{ item.amount|floatformat:2 }}</td>
-          </tr>
-          {% empty %}
-          <tr>
-            <td colspan="3" class="empty-row">No fee items.</td>
-          </tr>
-          {% endfor %}
-        </tbody>
-
-        <tfoot>
-          <tr>
-            <th colspan="2" style="text-align: right">Total</th>
-            <th class="mono">₦{{ total|floatformat:2 }}</th>
-          </tr>
-        </tfoot>
-      </table>
+  <div class="panel mt-4">
+    <div class="panel-header">
+      <h2 class="h6 mb-0 section-title"><i class="fas fa-list-ul" aria-hidden="true"></i><span>Fee Breakdown</span></h2>
     </div>
+
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Description</th>
+          <th>Amount</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {% for item in items %}
+        <tr>
+          <td>{{ forloop.counter }}</td>
+          <td>{{ item.name }}</td>
+          <td>&#8358;{{ item.amount|floatformat:2 }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="3" class="text-center py-4">No fee items.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+
+      <tfoot>
+        <tr>
+          <th colspan="2" style="text-align: right">Total</th>
+          <th>&#8358;{{ total|floatformat:2 }}</th>
+        </tr>
+      </tfoot>
+    </table>
   </div>
+
 </div>
 
 {% endblock %}
