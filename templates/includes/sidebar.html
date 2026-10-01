@@ -28,55 +28,106 @@
         <span class="nav-text">Dashboard</span>
       </a>
 
-      <!-- Students -->
-      <a class="nav-link {% if request.resolver_match.url_name == 'student_list' %}active{% endif %}" href="{% url 'students:student_list' %}">
+      <div class="px-3 pt-3 pb-1 text-uppercase text-muted small fw-bold">School Management</div>
+
+      <!-- Students Dropdown -->
+      <a class="nav-link {% if request.resolver_match.namespace != 'students' %}collapsed{% endif %}" data-bs-toggle="collapse" href="#studentsMenu" role="button" aria-expanded="{% if request.resolver_match.namespace == 'students' %}true{% else %}false{% endif %}" aria-controls="studentsMenu">
         <span class="nav-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
-        <span class="nav-text">Students List</span>
+        <span class="nav-text">Students</span>
+        <i class="bi bi-chevron-down ms-auto dropdown-caret"></i>
       </a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'student-admission' %}active{% endif %}" href="{% url 'students:student-admission' %}">
-        <span class="nav-icon"><i class="bi bi-person-plus" aria-hidden="true"></i></span>
-        <span class="nav-text">Add Student</span>
-      </a>
+      <div class="collapse {% if request.resolver_match.namespace == 'students' %}show{% endif %} ms-3" id="studentsMenu">
+        <nav class="nav flex-column">
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'student-admission' %}active{% endif %}" href="{% url 'students:student-admission' %}">Student Admission</a>
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'student_list' %}active{% endif %}" href="{% url 'students:student_list' %}">Student List</a>
+        </nav>
+      </div>
 
-      <!-- Staff -->
-      <a class="nav-link {% if request.resolver_match.url_name == 'list' and request.resolver_match.namespace == 'staff' %}active{% endif %}" href="{% url 'staff:list' %}">
+      <!-- Staff Dropdown -->
+      <a class="nav-link {% if request.resolver_match.namespace != 'staff' %}collapsed{% endif %}" data-bs-toggle="collapse" href="#staffMenu" role="button" aria-expanded="{% if request.resolver_match.namespace == 'staff' %}true{% else %}false{% endif %}" aria-controls="staffMenu">
         <span class="nav-icon"><i class="bi bi-person-badge" aria-hidden="true"></i></span>
-        <span class="nav-text">Staff List</span>
+        <span class="nav-text">Staff</span>
+        <i class="bi bi-chevron-down ms-auto dropdown-caret"></i>
       </a>
-      <a class="nav-link {% if request.resolver_match.url_name == 'admission' %}active{% endif %}" href="{% url 'staff:admission' %}">
-        <span class="nav-icon"><i class="bi bi-person-gear" aria-hidden="true"></i></span>
-        <span class="nav-text">Add Staff</span>
-      </a>
+      <div class="collapse {% if request.resolver_match.namespace == 'staff' %}show{% endif %} ms-3" id="staffMenu">
+        <nav class="nav flex-column">
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'admission' %}active{% endif %}" href="{% url 'staff:admission' %}">Add Staff</a>
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'list' %}active{% endif %}" href="{% url 'staff:list' %}">Staff List</a>
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'class_teacher_list' %}active{% endif %}" href="{% url 'staff:class_teacher_list' %}">Class Teachers</a>
+        </nav>
+      </div>
 
-      <!-- Academics -->
-      <a class="nav-link {% if request.resolver_match.namespace == 'academics' %}active{% endif %}" href="{% url 'academics:academic_class_list' %}">
+      <!-- Academics Dropdown -->
+      <a class="nav-link {% if request.resolver_match.namespace != 'academics' %}collapsed{% endif %}" data-bs-toggle="collapse" href="#academicsMenu" role="button" aria-expanded="{% if request.resolver_match.namespace == 'academics' %}true{% else %}false{% endif %}" aria-controls="academicsMenu">
         <span class="nav-icon"><i class="bi bi-book" aria-hidden="true"></i></span>
         <span class="nav-text">Academics</span>
+        <i class="bi bi-chevron-down ms-auto dropdown-caret"></i>
       </a>
+      <div class="collapse {% if request.resolver_match.namespace == 'academics' %}show{% endif %} ms-3" id="academicsMenu">
+        <nav class="nav flex-column">
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'session_list' %}active{% endif %}" href="{% url 'academics:session_list' %}">Sessions</a>
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'term_list' %}active{% endif %}" href="{% url 'academics:term_list' %}">Terms</a>
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'academic_class_list' %}active{% endif %}" href="{% url 'academics:academic_class_list' %}">Classes</a>
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'classarm_list' %}active{% endif %}" href="{% url 'academics:classarm_list' %}">Class Arms</a>
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'subject_list' %}active{% endif %}" href="{% url 'academics:subject_list' %}">Subjects</a>
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'class_subject_list' %}active{% endif %}" href="{% url 'academics:class_subject_list' %}">Class Subjects</a>
+        </nav>
+      </div>
 
-      <!-- Results & Reports -->
-      <a class="nav-link {% if request.resolver_match.namespace == 'results' or request.resolver_match.namespace == 'reports' %}active{% endif %}" href="{% url 'results:dashboard' %}">
+      <!-- Results Dropdown -->
+      <a class="nav-link {% if request.resolver_match.namespace != 'results' and request.resolver_match.namespace != 'reports' %}collapsed{% endif %}" data-bs-toggle="collapse" href="#resultsMenu" role="button" aria-expanded="{% if request.resolver_match.namespace == 'results' or request.resolver_match.namespace == 'reports' %}true{% else %}false{% endif %}" aria-controls="resultsMenu">
         <span class="nav-icon"><i class="bi bi-award" aria-hidden="true"></i></span>
         <span class="nav-text">Results</span>
+        <i class="bi bi-chevron-down ms-auto dropdown-caret"></i>
       </a>
+      <div class="collapse {% if request.resolver_match.namespace == 'results' or request.resolver_match.namespace == 'reports' %}show{% endif %} ms-3" id="resultsMenu">
+        <nav class="nav flex-column">
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'results:dashboard' %}">Results Dashboard</a>
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'report_card_dashboard' %}active{% endif %}" href="{% url 'reports:report_card_dashboard' %}">Report Cards</a>
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'domain_assessment_list' %}active{% endif %}" href="{% url 'results:domain_assessment_list' %}">Domain Assessments</a>
+          <a class="nav-link py-1" href="{% url 'promotions:dashboard' %}">Promotion Manager</a>
+        </nav>
+      </div>
 
-      <!-- Attendance -->
-      <a class="nav-link {% if request.resolver_match.namespace == 'attendance' %}active{% endif %}" href="{% url 'attendance:history' %}">
+      <!-- Attendance Dropdown -->
+      <a class="nav-link {% if request.resolver_match.namespace != 'attendance' %}collapsed{% endif %}" data-bs-toggle="collapse" href="#attendanceMenu" role="button" aria-expanded="{% if request.resolver_match.namespace == 'attendance' %}true{% else %}false{% endif %}" aria-controls="attendanceMenu">
         <span class="nav-icon"><i class="bi bi-calendar-check" aria-hidden="true"></i></span>
         <span class="nav-text">Attendance</span>
+        <i class="bi bi-chevron-down ms-auto dropdown-caret"></i>
       </a>
+      <div class="collapse {% if request.resolver_match.namespace == 'attendance' %}show{% endif %} ms-3" id="attendanceMenu">
+        <nav class="nav flex-column">
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'history' %}active{% endif %}" href="{% url 'attendance:history' %}">Attendance History</a>
+        </nav>
+      </div>
 
-      <!-- Finance -->
-      <a class="nav-link {% if request.resolver_match.namespace == 'finance' %}active{% endif %}" href="{% url 'finance:dashboard' %}">
+      <!-- Finance Dropdown -->
+      <a class="nav-link {% if request.resolver_match.namespace != 'finance' %}collapsed{% endif %}" data-bs-toggle="collapse" href="#financeMenu" role="button" aria-expanded="{% if request.resolver_match.namespace == 'finance' %}true{% else %}false{% endif %}" aria-controls="financeMenu">
         <span class="nav-icon"><i class="bi bi-cash-stack" aria-hidden="true"></i></span>
         <span class="nav-text">Finance</span>
+        <i class="bi bi-chevron-down ms-auto dropdown-caret"></i>
       </a>
+      <div class="collapse {% if request.resolver_match.namespace == 'finance' %}show{% endif %} ms-3" id="financeMenu">
+        <nav class="nav flex-column">
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}" href="{% url 'finance:dashboard' %}">Finance Dashboard</a>
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'fee_structure_list' %}active{% endif %}" href="{% url 'finance:fee_structure_list' %}">Fee Structures</a>
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'invoice_list' %}active{% endif %}" href="{% url 'finance:invoice_list' %}">Invoices</a>
+          <a class="nav-link py-1 {% if request.resolver_match.url_name == 'outstanding_fees_report' %}active{% endif %}" href="{% url 'finance:outstanding_fees_report' %}">Outstanding Fees</a>
+        </nav>
+      </div>
 
     {% elif request.user.role == 'TEACHER' or request.user.staff_profile %}
 
       <a class="nav-link {% if request.resolver_match.url_name == 'teacher_dashboard' %}active{% endif %}" href="{% url 'staff:teacher_dashboard' %}">
         <span class="nav-icon"><i class="bi bi-speedometer2" aria-hidden="true"></i></span>
         <span class="nav-text">Dashboard</span>
+      </a>
+
+      <div class="px-3 pt-3 pb-1 text-uppercase text-muted small fw-bold">Teacher Portal</div>
+
+      <a class="nav-link" href="#">
+        <span class="nav-icon"><i class="bi bi-clipboard-check" aria-hidden="true"></i></span>
+        <span class="nav-text">Report Assessment</span>
       </a>
       <a class="nav-link {% if request.resolver_match.url_name == 'class_teacher_students' %}active{% endif %}" href="{% url 'staff:class_teacher_students' %}">
         <span class="nav-icon"><i class="bi bi-people" aria-hidden="true"></i></span>
@@ -89,6 +140,8 @@
 
     {% else %}
 
+      <div class="px-3 pt-3 pb-1 text-uppercase text-muted small fw-bold">Student Portal</div>
+
       <a class="nav-link {% if request.resolver_match.url_name == 'results' %}active{% endif %}" href="{% url 'students:results' %}">
         <span class="nav-icon"><i class="bi bi-file-earmark-text" aria-hidden="true"></i></span>
         <span class="nav-text">My Result</span>
@@ -97,7 +150,7 @@
     {% endif %}
 
     <!-- Logout Link -->
-    <a class="nav-link" href="#" onclick="event.preventDefault(); document.getElementById('sidebar-logout-form').submit();">
+    <a class="nav-link mt-3" href="#" onclick="event.preventDefault(); document.getElementById('sidebar-logout-form').submit();">
       <span class="nav-icon"><i class="bi bi-box-arrow-right text-danger" aria-hidden="true"></i></span>
       <span class="nav-text text-danger">Logout</span>
     </a>
