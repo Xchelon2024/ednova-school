@@ -1,228 +1,202 @@
 {% extends "base.html" %} {% block content %}
 
 <div class="container-fluid finance-page">
+
   <!-- HEADER -->
-  <div class="d-flex justify-content-between align-items-center mb-4">
-    <div>
-      <h3 class="fw-bold mb-1">Finance Dashboard</h3>
-      <div class="text-muted">
-        {{ academic_session }} {% if selected_term %} · {{ selected_term.name }}
-        Term{% endif %}
+  <div class="page-heading">
+    <div class="page-heading-copy">
+      <span class="page-icon"><i class="fas fa-wallet" aria-hidden="true"></i></span>
+      <div>
+        <p class="eyebrow mb-1">Finance</p>
+        <h1 class="h3 mb-1">Finance Dashboard</h1>
+        <p class="text-muted mb-0">
+          {{ academic_session }}{% if selected_term %} · {{ selected_term.name }} Term{% endif %}
+        </p>
       </div>
     </div>
-
-    <div>
-      <a href="{% url 'finance:fee_structure_list' %}" class="btn-primary">
+    <div class="heading-actions">
+      <a href="{% url 'finance:fee_structure_list' %}" class="btn btn-primary btn-sm">
         <i class="fas fa-file-invoice-dollar"></i> Fee Structures
       </a>
-      <a href="{% url 'finance:invoice_list' %}" class="btn-ghost">
+      <a href="{% url 'finance:invoice_list' %}" class="btn btn-light btn-sm">
         <i class="fas fa-file-invoice"></i> Invoices
       </a>
-      <a href="{% url 'dashboard' %}" class="btn btn-sm btn-outline-secondary">
+      <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm">
         <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
       </a>
     </div>
   </div>
 
   <!-- TERM FILTER -->
-  <div class="panel panel-shadow mb-4">
-    <div class="panel-body">
-      <form method="get">
-        <div class="row align-items-end">
-          <div class="col-md-8">
-            <label class="fw-bold">Academic Term</label>
-            <select
-              name="term"
-              class="form-control"
-              onchange="this.form.submit()"
-            >
-              {% for term in terms %}
-              <option
-                value="{{ term.id }}"
-                {%
-                if
-                selected_term
-                and
-                selected_term.id=""
-                ="term.id"
-                %}selected{%
-                endif
-                %}
-              >
-                {{ term.name }} Term
-              </option>
-              {% endfor %}
-            </select>
-          </div>
+  <div class="panel mb-4">
+    <form method="get">
+      <div class="row align-items-end">
+        <div class="col-md-8">
+          <label class="fw-bold">Academic Term</label>
+          <select name="term" class="form-control" onchange="this.form.submit()">
+            {% for term in terms %}
+            <option value="{{ term.id }}" {% if selected_term and selected_term.id == term.id %}selected{% endif %}>
+              {{ term.name }} Term
+            </option>
+            {% endfor %}
+          </select>
         </div>
-      </form>
-    </div>
+      </div>
+    </form>
   </div>
 
   <!-- FINANCIAL SUMMARY -->
-  <div class="row">
-    <div class="col-md-4 mb-4">
-      <div class="stat-card primary">
-        <div class="stat-label">Total Billed</div>
-        <div class="stat-value">₦{{ total_billed|floatformat:2 }}</div>
-        <div class="stat-note">
-          {{ invoice_count }} invoice{{ invoice_count|pluralize }}
+  <div class="row g-3">
+    <div class="col-12 col-sm-6 col-xl-4">
+      <article class="metric-card metric-primary">
+        <div class="metric-top">
+          <span class="metric-label">Total Billed</span>
+          <span class="metric-icon"><i class="fas fa-file-invoice-dollar" aria-hidden="true"></i></span>
         </div>
-      </div>
+        <div class="metric-value">&#8358;{{ total_billed|floatformat:2 }}</div>
+        <div class="metric-meta">{{ invoice_count }} invoice{{ invoice_count|pluralize }}</div>
+      </article>
     </div>
 
-    <div class="col-md-4 mb-4">
-      <div class="stat-card success">
-        <div class="stat-label">Total Collected</div>
-        <div class="stat-value">₦{{ total_collected|floatformat:2 }}</div>
-        <div class="stat-note">Money received</div>
-      </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+      <article class="metric-card metric-success">
+        <div class="metric-top">
+          <span class="metric-label">Total Collected</span>
+          <span class="metric-icon"><i class="fas fa-check-circle" aria-hidden="true"></i></span>
+        </div>
+        <div class="metric-value">&#8358;{{ total_collected|floatformat:2 }}</div>
+        <div class="metric-meta">Money received</div>
+      </article>
     </div>
 
-    <div class="col-md-4 mb-4">
-      <div class="stat-card danger">
-        <div class="stat-label">Outstanding</div>
-        <div class="stat-value">₦{{ outstanding|floatformat:2 }}</div>
-        <div class="stat-note">Balance yet to be collected</div>
-      </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+      <article class="metric-card metric-danger">
+        <div class="metric-top">
+          <span class="metric-label">Outstanding</span>
+          <span class="metric-icon"><i class="fas fa-exclamation-circle" aria-hidden="true"></i></span>
+        </div>
+        <div class="metric-value">&#8358;{{ outstanding|floatformat:2 }}</div>
+        <div class="metric-meta">Balance yet to be collected</div>
+      </article>
     </div>
   </div>
 
-  <div class="row">
-    <div class="col-md-4 mb-4">
-      <div class="stat-card">
-        <div class="stat-label">Students Billed</div>
-
-        <div class="stat-value">{{ students_billed }}</div>
-
-        <div class="stat-note">Students with invoices</div>
-      </div>
+  <div class="row g-3 mt-1">
+    <div class="col-12 col-sm-6 col-xl-4">
+      <article class="metric-card">
+        <div class="metric-top">
+          <span class="metric-label">Students Billed</span>
+          <span class="metric-icon"><i class="fas fa-users" aria-hidden="true"></i></span>
+        </div>
+        <div class="metric-value">{{ students_billed }}</div>
+        <div class="metric-meta">Students with invoices</div>
+      </article>
     </div>
 
-    <div class="col-md-4 mb-4">
-      <div class="stat-card danger">
-        <div class="stat-label">Students Owing</div>
-
-        <div class="stat-value">{{ students_owing }}</div>
-
-        <div class="stat-note">Students with outstanding balance</div>
-      </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+      <article class="metric-card metric-danger">
+        <div class="metric-top">
+          <span class="metric-label">Students Owing</span>
+          <span class="metric-icon"><i class="fas fa-user-clock" aria-hidden="true"></i></span>
+        </div>
+        <div class="metric-value">{{ students_owing }}</div>
+        <div class="metric-meta">Students with outstanding balance</div>
+      </article>
     </div>
 
-    <div class="col-md-4 mb-4">
-      <div class="stat-card success">
-        <div class="stat-label">Collection Rate</div>
-
-        <div class="stat-value">{{ collection_rate }}%</div>
-
-        <div class="stat-note">Amount collected vs billed</div>
-      </div>
+    <div class="col-12 col-sm-6 col-xl-4">
+      <article class="metric-card metric-success">
+        <div class="metric-top">
+          <span class="metric-label">Collection Rate</span>
+          <span class="metric-icon"><i class="fas fa-percentage" aria-hidden="true"></i></span>
+        </div>
+        <div class="metric-value">{{ collection_rate }}%</div>
+        <div class="metric-meta">Amount collected vs billed</div>
+      </article>
     </div>
   </div>
 
   <!-- INVOICE STATUS -->
-  <div class="panel panel-shadow mb-4">
-    <div class="panel-header"><strong>Invoice Status</strong></div>
-    <div class="panel-body">
-      <div class="row text-center">
-        <div class="col-md-4 mb-3">
-          <div class="status-tile success">
-            <h3>{{ paid_count }}</h3>
-            <div class="text-muted">Paid</div>
-          </div>
+  <div class="panel mt-4">
+    <div class="panel-header">
+      <h2 class="h6 mb-0 section-title"><i class="fas fa-receipt" aria-hidden="true"></i><span>Invoice Status</span></h2>
+    </div>
+    <div class="row text-center">
+      <div class="col-md-4 mb-3">
+        <div class="status-tile success">
+          <h3>{{ paid_count }}</h3>
+          <div class="text-muted">Paid</div>
         </div>
-        <div class="col-md-4 mb-3">
-          <div class="status-tile warning">
-            <h3>{{ partial_count }}</h3>
-            <div class="text-muted">Partially Paid</div>
-          </div>
+      </div>
+      <div class="col-md-4 mb-3">
+        <div class="status-tile warning">
+          <h3>{{ partial_count }}</h3>
+          <div class="text-muted">Partially Paid</div>
         </div>
-        <div class="col-md-4 mb-3">
-          <div class="status-tile danger">
-            <h3>{{ unpaid_count }}</h3>
-            <div class="text-muted">Unpaid</div>
-          </div>
+      </div>
+      <div class="col-md-4 mb-3">
+        <div class="status-tile danger">
+          <h3>{{ unpaid_count }}</h3>
+          <div class="text-muted">Unpaid</div>
         </div>
       </div>
     </div>
   </div>
 
-  <div class="panel panel-shadow mb-4">
+  <!-- ADDITIONAL CHARGES -->
+  <div class="panel mt-4">
     <div class="panel-header">
-      <strong>Additional Charges</strong>
+      <h2 class="h6 mb-0 section-title"><i class="fas fa-plus-circle" aria-hidden="true"></i><span>Additional Charges</span></h2>
     </div>
+    <div class="d-flex justify-content-between align-items-center">
+      <div>
+        <div class="text-muted small">Damage, examinations, uniforms and other charges</div>
+        <h3 class="fw-bold mb-0">&#8358;{{ additional_charges|floatformat:2 }}</h3>
+      </div>
+      <a href="{% url 'finance:invoice_list' %}" class="btn btn-light btn-sm">View Invoices</a>
+    </div>
+  </div>
 
-    <div class="panel-body">
-      <div class="d-flex justify-content-between align-items-center">
-        <div>
-          <div class="text-muted small">
-            Damage, examinations, uniforms and other charges
-          </div>
-
-          <h3 class="fw-bold mb-0">₦{{ additional_charges|floatformat:2 }}</h3>
-        </div>
-
-        <a href="{% url 'finance:invoice_list' %}" class="btn-ghost">
-          View Invoices
+  <!-- QUICK ACTIONS -->
+  <div class="panel mt-4">
+    <div class="panel-header">
+      <h2 class="h6 mb-0 section-title"><i class="fas fa-bolt" aria-hidden="true"></i><span>Quick Actions</span></h2>
+    </div>
+    <div class="row g-3">
+      <div class="col-md-4">
+        <a href="{% url 'finance:fee_structure_list' %}" class="btn btn-outline-secondary w-100">
+          <i class="fas fa-layer-group"></i> Manage Fee Structures
+        </a>
+      </div>
+      <div class="col-md-4">
+        <a href="{% url 'finance:outstanding_fees_report' %}" class="btn btn-outline-secondary w-100">
+          <i class="fas fa-plus"></i> Outstanding Fees
+        </a>
+      </div>
+      <div class="col-md-4">
+        <a href="{% url 'finance:invoice_list' %}" class="btn btn-outline-secondary w-100">
+          <i class="fas fa-file-invoice"></i> View All Invoices
         </a>
       </div>
     </div>
   </div>
 
-  <!-- QUICK ACTIONS -->
-  <div class="panel panel-shadow">
-    <div class="panel-header"><strong>Quick Actions</strong></div>
-    <div class="panel-body">
-      <div class="row">
-        <div class="col-md-4 mb-3">
-          <a
-            href="{% url 'finance:fee_structure_list' %}"
-            class="btn-outline-primary btn-block"
-          >
-            <i class="fas fa-layer-group"></i> Manage Fee Structures
-          </a>
-        </div>
-        <div class="col-md-4 mb-3">
-          <a
-            href="{% url 'finance:outstanding_fees_report' %}"
-            class="btn-outline-success btn-block"
-          >
-            <i class="fas fa-plus"></i> Outstanding Fees
-          </a>
-        </div>
-        <div class="col-md-4 mb-3">
-          <a
-            href="{% url 'finance:invoice_list' %}"
-            class="btn-outline-secondary btn-block"
-          >
-            <i class="fas fa-file-invoice"></i> View All Invoices
-          </a>
-        </div>
-      </div>
-    </div>
-  </div>
 </div>
 
 <style>
-  /* Page-specific only — buttons, panels, stat-cards all come from base.css */
+  /* Page-specific only — metric-card, panel, badges all come from the shared admin CSS */
   .finance-page .status-tile {
     padding: 0.9rem;
-    border: 1px solid var(--border);
-    border-radius: 10px;
+    border: 1px solid var(--admin-border);
+    border-radius: 8px;
   }
   .finance-page .status-tile h3 {
-    font-weight: 700;
+    font-weight: 800;
     margin-bottom: 0.15rem;
   }
-  .finance-page .status-tile.success h3 {
-    color: var(--tier-excellent);
-  }
-  .finance-page .status-tile.warning h3 {
-    color: var(--tier-pass);
-  }
-  .finance-page .status-tile.danger h3 {
-    color: var(--tier-fail);
-  }
+  .finance-page .status-tile.success h3 { color: var(--admin-success); }
+  .finance-page .status-tile.warning h3 { color: var(--admin-warning); }
+  .finance-page .status-tile.danger h3  { color: var(--admin-danger); }
 </style>
 
 {% endblock %}
