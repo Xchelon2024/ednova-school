@@ -1,28 +1,72 @@
 {% extends "base.html" %} {% block content %}
+
 <div class="container-fluid">
-  <div class="card shadow">
-    <div class="card-header">
-      <h4 class="m-0 font-weight-bold text-primary">Edit Student </h4>
+
+  <div class="page-heading">
+    <div class="page-heading-copy">
+      <span class="page-icon"><i class="fas fa-user-graduate" aria-hidden="true"></i></span>
+      <div>
+        <p class="eyebrow mb-1">Students</p>
+        <h1 class="h3 mb-1">Student Directory</h1>
+        <p class="text-muted mb-0">{{ academic_session }}</p>
+      </div>
     </div>
+    <div class="heading-actions">
+      <a href="{% url 'dashboard' %}" class="btn btn-outline-secondary btn-sm">
+        <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
+      </a>
+      <a href="{% url 'students:student-admission' %}" class="btn btn-primary btn-sm">
+        Add Student
+      </a>
+    </div>
+  </div>
 
-    <div class="card-body">
-      <form method="post" enctype="multipart/form-data">
-        {% csrf_token %}
+  <div class="panel">
+    <div class="table-responsive">
+      <table class="datatable table align-middle table-hover" id="multi-filter-select">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Name</th>
+            <th>Class</th>
+            <th>Phone</th>
+            <th>Status</th>
+            <th width="120">Actions</th>
+          </tr>
+        </thead>
 
-        <div class="row">
-          {% for field in form %}
-          <div class="col-md-6 mb-3">
-            <label class="form-label"> {{ field.label }} </label>
-
-            {{ field }} {% if field.errors %}
-            <div class="text-danger small">{{ field.errors }}</div>
-            {% endif %}
-          </div>
+        <tbody>
+          {% for student in students %}
+          <tr class="clickable-row" data-href="{% url 'students:student_detail' student.pk %}" style="cursor: pointer">
+            <td>{{ student.registration_number }}</td>
+            <td>{{ student.user.get_full_name }}</td>
+            <td>{{ student.academic_class }}</td>
+            <td>{{ student.guardian_phone }}</td>
+            <td>
+              {% if student.is_active %}
+              <span class="badge bg-success">Active</span>
+              {% else %}
+              <span class="badge bg-danger">Inactive</span>
+              {% endif %}
+            </td>
+            <td onclick="event.stopPropagation()">
+              <div class="btn-group btn-group-sm">
+                <a href="{% url 'students:student_detail' student.pk %}" class="btn btn-info">
+                  <i class="fas fa-eye"></i>
+                </a>
+                <a href="{% url 'students:student_update' pk=student.pk %}" class="btn btn-warning">
+                  <i class="fas fa-edit"></i>
+                </a>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="6" class="text-center">No students found.</td>
+          </tr>
           {% endfor %}
-        </div>
-
-        <button class="btn btn-primary">Save Student</button>
-      </form>
+        </tbody>
+      </table>
     </div>
   </div>
 </div>
