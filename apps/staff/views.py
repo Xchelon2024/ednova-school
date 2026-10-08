@@ -412,4 +412,4 @@ def take_class_attendance(request):
         if selected_date_raw:
             try:
                 selected_date = date.fromisoformat(selected_date_raw)
-            except ValueError
+            except: ValueError
