@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "fingerprint": "version=5.0.14|django/db/models/base.py:104455:1786617991038|django/db/models/fields/__init__.py:97858:1786617991087|django/db/models/lookups.py:27038:1786617991074|django/db/models/fields/related_descriptors.py:64603:1786617991106|django/db/models/fields/related.py:76623:1786617991104|django/db/models/query.py:105562:1786617991079|django/db/models/sql/query.py:116736:1786617991137",
+  "fingerprint": "version=5.0.6|django/db/models/base.py:104274:1787601522069|django/db/models/fields/__init__.py:97978:1787601522084|django/db/models/lookups.py:27038:1787601522069|django/db/models/fields/related_descriptors.py:64603:1787601522100|django/db/models/fields/related.py:76623:1787601522100|django/db/models/query.py:105562:1787601522084|django/db/models/sql/query.py:116663:1787601522147",
   "tables": {
-    "django_version": "5.0.14",
-    "site_packages_path": "c:\\Users\\DELL\\Desktop\\school_management\\.venv\\Lib\\site-packages",
-    "generated_at_unix_ms": 1786631750112,
+    "django_version": "5.0.6",
+    "site_packages_path": "c:\\Users\\DELL\\Desktop\\school_management\\school_management\\school_management\\.venv\\Lib\\site-packages",
+    "generated_at_unix_ms": 1791481536015,
     "core_lookups": [
       "exact",
       "iexact",

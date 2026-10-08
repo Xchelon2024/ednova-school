@@ -1,38 +1,14 @@
+from collections import Counter
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.db.models import Count, Sum
-from django.shortcuts import (
-    get_object_or_404,
-    redirect,
-    render,
-)
+from django.shortcuts import get_object_or_404, redirect, render
 
-
-from collections import Counter
-from django.shortcuts import render, get_object_or_404
-from django.contrib.auth.decorators import login_required
-from .models import ResultSheet, AssessmentType, StudentSubject, Result
-
-from django.db import transaction
-from django.contrib import messages
-
-
-from apps.staff.models import Staff, TeacherSubject
-from apps.students.models import Student, StudentSubject
-from apps.academics.models import ClassSubject
-from .models import ResultSheet, Result, AssessmentType
-
-
-
-
-from apps.academics.models import (
-    AcademicSession,
-    AcademicTerm,
-    ClassArm,
-)
+from apps.accounts.decorators import role_required
+from apps.accounts.models import User
+from apps.academics.models import AcademicSession, AcademicTerm, ClassArm, ClassSubject
 from apps.staff.models import ClassTeacher, Staff, TeacherSubject
 from apps.students.models import Student, StudentSubject
 
@@ -45,61 +21,70 @@ from .models import (
     ResultSheet,
     StudentDomainAssessment,
 )
-from .report_utils import get_student_report_data
+
+
+# -----------------------------------------------------------------------------
+# HELPER UTILITIES
+# -----------------------------------------------------------------------------
 
 
 def get_active_session():
-    """Helper to retrieve the active/current AcademicSession regardless of field name."""
-    if hasattr(AcademicSession, 'is_active'):
+    """Helper to retrieve active AcademicSession."""
+    if hasattr(AcademicSession, "is_active"):
         return AcademicSession.objects.filter(is_active=True).first()
     return AcademicSession.objects.filter(is_current=True).first()
 
 
 def get_active_term(academic_session):
-    """Helper to retrieve the active/current AcademicTerm for a session."""
-    if hasattr(AcademicTerm, 'is_active'):
-        term = AcademicTerm.objects.filter(academic_session=academic_session, is_active=True).first()
+    """Helper to retrieve active AcademicTerm for a session."""
+    if not academic_session:
+        return None
+    if hasattr(AcademicTerm, "is_active"):
+        term = AcademicTerm.objects.filter(
+            academic_session=academic_session, is_active=True
+        ).first()
     else:
-        term = AcademicTerm.objects.filter(academic_session=academic_session, is_current=True).first()
-    return term or AcademicTerm.objects.filter(academic_session=academic_session).order_by("start_date").first()
+        term = AcademicTerm.objects.filter(
+            academic_session=academic_session, is_current=True
+        ).first()
+    return term or AcademicTerm.objects.filter(
+        academic_session=academic_session
+    ).order_by("start_date").first()
 
 
-@login_required
+# -----------------------------------------------------------------------------
+# RESULT DASHBOARD & PUBLISHING (ADMIN ONLY)
+# -----------------------------------------------------------------------------
+
+
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def result_dashboard(request):
     academic_session = get_active_session()
 
     if not academic_session:
         messages.error(
-            request,
-            "No active academic session has been set by the administrator.",
+            request, "No active academic session has been set by the administrator."
         )
         return redirect("dashboard")
 
-    terms = AcademicTerm.objects.filter(
-        academic_session=academic_session
-    ).order_by("start_date")
-
+    terms = AcademicTerm.objects.filter(academic_session=academic_session).order_by(
+        "start_date"
+    )
     selected_term_id = request.GET.get("term") or request.POST.get("term")
 
     if selected_term_id:
         selected_term = get_object_or_404(
-            AcademicTerm,
-            pk=selected_term_id,
-            academic_session=academic_session,
+            AcademicTerm, pk=selected_term_id, academic_session=academic_session
         )
     else:
         selected_term = get_active_term(academic_session)
 
     if not selected_term:
-        messages.error(
-            request,
-            "No academic term is configured for this session.",
-        )
+        messages.error(request, "No academic term is configured for this session.")
         return redirect("dashboard")
 
     result_sheets = (
-        ResultSheet.objects
-        .filter(
+        ResultSheet.objects.filter(
             academic_session=academic_session,
             academic_term=selected_term,
         )
@@ -124,165 +109,72 @@ def result_dashboard(request):
         "result_sheets": result_sheets,
     }
 
-    return render(
-        request,
-        "results/dashboard.html",
-        context,
-    )
+    return render(request, "results/dashboard.html", context)
 
 
-@login_required
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def toggle_publish(request, result_sheet_id):
     if request.method != "POST":
         return redirect("results:dashboard")
 
-    result_sheet = get_object_or_404(
-        ResultSheet,
-        pk=result_sheet_id,
-    )
-
+    result_sheet = get_object_or_404(ResultSheet, pk=result_sheet_id)
     result_sheet.published = not result_sheet.published
     result_sheet.save(update_fields=["published"])
 
-    if result_sheet.published:
-        messages.success(request, "Result sheet published successfully.")
-    else:
-        messages.success(request, "Result sheet unpublished successfully.")
+    status_str = "published" if result_sheet.published else "unpublished"
+    messages.success(request, f"Result sheet {status_str} successfully.")
 
     referer = request.META.get("HTTP_REFERER")
     return redirect(referer if referer else "results:dashboard")
 
 
-@login_required
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def bulk_publish(request):
     if request.method != "POST":
         return redirect("results:dashboard")
 
-    sheet_ids = request.POST.getlist("sheet_ids")
+    sheet_ids = request.POST.getlist("sheet_ids") or request.POST.getlist("selected_sheets")
+    action = request.POST.get("action", "publish")
 
     if not sheet_ids:
-        messages.warning(
-            request,
-            "Please select at least one result sheet."
-        )
+        messages.warning(request, "Please select at least one result sheet.")
         return redirect("results:dashboard")
 
-    updated = ResultSheet.objects.filter(
-        id__in=sheet_ids
-    ).update(
-        published=True
-    )
+    publish_state = True if action == "publish" else False
+    updated = ResultSheet.objects.filter(id__in=sheet_ids).update(published=publish_state)
 
     messages.success(
-        request,
-        f"{updated} result sheet(s) published successfully."
+        request, f"{updated} result sheet(s) updated successfully."
     )
-
     return redirect("results:dashboard")
 
 
-@login_required
-def toggle_result_publish(request, result_sheet_id):
-    if request.method != "POST":
-        return redirect("results:dashboard")
-
-    result_sheet = get_object_or_404(
-        ResultSheet,
-        pk=result_sheet_id,
-    )
-
-    result_sheet.published = not result_sheet.published
-    result_sheet.save(update_fields=["published"])
-
-    return render(
-        request,
-        "results/partials/status_switch.html",
-        {
-            "sheet": result_sheet,
-        },
-    )
+# -----------------------------------------------------------------------------
+# RESULT SHEETS & SCORE ENTRY (TEACHERS & ADMINS)
+# -----------------------------------------------------------------------------
 
 
-@login_required
-def bulk_result_publish(request):
-    if request.method != "POST":
-        return redirect("results:dashboard")
-
-    sheet_ids = request.POST.getlist("selected_sheets")
-    action = request.POST.get("action")
-
-    if not sheet_ids:
-        messages.warning(
-            request,
-            "Please select at least one result sheet.",
-        )
-        return redirect(
-            request.META.get(
-                "HTTP_REFERER",
-                "results:dashboard",
-            )
-        )
-
-    if action == "publish":
-        ResultSheet.objects.filter(
-            id__in=sheet_ids,
-        ).update(
-            published=True,
-        )
-        messages.success(
-            request,
-            "Selected result sheets published successfully.",
-        )
-    elif action == "unpublish":
-        ResultSheet.objects.filter(
-            id__in=sheet_ids,
-        ).update(
-            published=False,
-        )
-        messages.success(
-            request,
-            "Selected result sheets unpublished successfully.",
-        )
-
-    return redirect(
-        request.META.get(
-            "HTTP_REFERER",
-            "results:dashboard",
-        )
-    )
-
-
-@login_required
+@role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def create_result_sheet(request, assignment_id):
     assignment = get_object_or_404(
         TeacherSubject.objects.select_related(
-            "academic_class",
-            "class_arm",
-            "subject",
-            "teacher",
+            "academic_class", "class_arm", "subject", "teacher"
         ),
         pk=assignment_id,
         active=True,
     )
 
     academic_session = get_active_session()
-
     if not academic_session:
-        messages.error(
-            request,
-            "No active academic session has been set.",
-        )
+        messages.error(request, "No active academic session has been set.")
         return redirect("staff:teacher_dashboard")
 
     term_id = request.GET.get("term")
-
     if not term_id:
         return redirect("results:dashboard")
 
     academic_term = get_object_or_404(
-        AcademicTerm,
-        pk=term_id,
-        academic_session=academic_session,
+        AcademicTerm, pk=term_id, academic_session=academic_session
     )
 
     result_sheet, created = ResultSheet.objects.get_or_create(
@@ -294,7 +186,7 @@ def create_result_sheet(request, assignment_id):
     return redirect("results:result_sheet", result_sheet_id=result_sheet.pk)
 
 
-@login_required
+@role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def edit_result_sheet(request, result_sheet_id):
     result_sheet = get_object_or_404(
         ResultSheet.objects.select_related(
@@ -309,86 +201,57 @@ def edit_result_sheet(request, result_sheet_id):
     )
 
     assignment = result_sheet.teacher_subject
-
-    assessments = AssessmentType.objects.filter(
-        active=True
-    ).order_by("order")
+    assessments = AssessmentType.objects.filter(active=True).order_by("order")
 
     student_subjects = StudentSubject.objects.filter(
         class_subject__academic_class=assignment.academic_class,
         student__class_arm=assignment.class_arm,
         class_subject__subject=assignment.subject,
-    ).select_related(
-        "student__user",
-        "class_subject__subject",
-    )
+    ).select_related("student__user", "class_subject__subject")
 
     if request.method == "POST":
-        for student_subject in student_subjects:
-            for assessment in assessments:
-                field_name = f"score_{student_subject.pk}_{assessment.pk}"
-                score = request.POST.get(field_name)
+        with transaction.atomic():
+            for student_subject in student_subjects:
+                for assessment in assessments:
+                    field_name = f"score_{student_subject.pk}_{assessment.pk}"
+                    score = request.POST.get(field_name)
 
-                if score in ("", None):
-                    continue
+                    if score in ("", None):
+                        continue
 
-                try:
-                    score = Decimal(score)
-                except (InvalidOperation, ValueError):
-                    continue
+                    try:
+                        score = Decimal(score)
+                    except (InvalidOperation, ValueError):
+                        continue
 
-                if score < 0:
-                    score = Decimal("0")
+                    score = max(Decimal("0"), min(Decimal(str(assessment.score)), score))
 
-                if score > assessment.score:
-                    score = Decimal(assessment.score)
+                    Result.objects.update_or_create(
+                        result_sheet=result_sheet,
+                        student_subject=student_subject,
+                        assessment=assessment,
+                        defaults={"score": score},
+                    )
 
-                Result.objects.update_or_create(
-                    result_sheet=result_sheet,
-                    student_subject=student_subject,
-                    assessment=assessment,
-                    defaults={
-                        "score": score,
-                    },
-                )
+        messages.success(request, "Result sheet updated successfully.")
+        return redirect("results:result_sheet", result_sheet_id=result_sheet.pk)
 
-        return redirect(
-            "results:result_sheet",
-            result_sheet_id=result_sheet.pk,
-        )
-
-    existing_results = Result.objects.filter(
-        result_sheet=result_sheet,
-    )
-
+    existing_results = Result.objects.filter(result_sheet=result_sheet)
     score_map = {
-        (
-            result.student_subject_id,
-            result.assessment_id,
-        ): result.score
-        for result in existing_results
+        (res.student_subject_id, res.assessment_id): res.score
+        for res in existing_results
     }
 
     result_rows = []
-
     for student_subject in student_subjects:
-        cells = []
-        for assessment in assessments:
-            value = score_map.get(
-                (
-                    student_subject.pk,
-                    assessment.pk,
-                )
-            )
-            cells.append({
+        cells = [
+            {
                 "assessment": assessment,
-                "value": value if value is not None else "",
-            })
-
-        result_rows.append({
-            "student_subject": student_subject,
-            "cells": cells,
-        })
+                "value": score_map.get((student_subject.pk, assessment.pk), ""),
+            }
+            for assessment in assessments
+        ]
+        result_rows.append({"student_subject": student_subject, "cells": cells})
 
     context = {
         "result_sheet": result_sheet,
@@ -399,16 +262,10 @@ def edit_result_sheet(request, result_sheet_id):
         "selected_term": result_sheet.academic_term,
     }
 
-    return render(
-        request,
-        "results/edit_result_sheet.html",
-        context,
-    )
+    return render(request, "results/edit_result_sheet.html", context)
 
 
-
-
-@login_required
+@role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def result_sheet(request, result_sheet_id):
     result_sheet = get_object_or_404(
         ResultSheet.objects.select_related(
@@ -422,31 +279,21 @@ def result_sheet(request, result_sheet_id):
         pk=result_sheet_id,
     )
 
-    assessments = AssessmentType.objects.filter(
-        active=True
-    ).order_by("order")
+    assessments = AssessmentType.objects.filter(active=True).order_by("order")
 
     student_subjects = StudentSubject.objects.filter(
         class_subject__academic_class=result_sheet.teacher_subject.academic_class,
         student__class_arm=result_sheet.teacher_subject.class_arm,
         class_subject__subject=result_sheet.teacher_subject.subject,
-    ).select_related(
-        "student__user",
-    )
+    ).select_related("student__user")
 
-    existing_results = Result.objects.filter(
-        result_sheet=result_sheet,
-    ).select_related(
-        "student_subject",
-        "assessment",
+    existing_results = Result.objects.filter(result_sheet=result_sheet).select_related(
+        "student_subject", "assessment"
     )
 
     score_map = {
-        (
-            result.student_subject_id,
-            result.assessment_id,
-        ): result.score
-        for result in existing_results
+        (res.student_subject_id, res.assessment_id): res.score
+        for res in existing_results
     }
 
     result_rows = []
@@ -457,22 +304,11 @@ def result_sheet(request, result_sheet_id):
         total = 0.0
 
         for assessment in assessments:
-            score = score_map.get(
-                (
-                    student_subject.pk,
-                    assessment.pk,
-                )
-            )
-
+            score = score_map.get((student_subject.pk, assessment.pk))
             if score is not None:
                 total += float(score)
+            cells.append({"assessment": assessment, "score": score})
 
-            cells.append({
-                "assessment": assessment,
-                "score": score,
-            })
-
-        # Calculate Grade Tier
         if total >= 70:
             grade, tier_class = "A", "tier-excellent"
         elif total >= 60:
@@ -497,15 +333,13 @@ def result_sheet(request, result_sheet_id):
         })
 
     total_students = len(result_rows) or 1
-    
-    # Pre-calculate percentages for distribution UI
     distribution = [
         {"grade": "A (70-100)", "count": grade_counts["A"], "pct": round((grade_counts["A"] / total_students) * 100, 1), "color": "#2e7d32"},
         {"grade": "B (60-69)", "count": grade_counts["B"], "pct": round((grade_counts["B"] / total_students) * 100, 1), "color": "#1565c0"},
         {"grade": "C (50-59)", "count": grade_counts["C"], "pct": round((grade_counts["C"] / total_students) * 100, 1), "color": "#0288d1"},
         {"grade": "D (45-49)", "count": grade_counts["D"], "pct": round((grade_counts["D"] / total_students) * 100, 1), "color": "#ed6c02"},
         {"grade": "E (40-44)", "count": grade_counts["E"], "pct": round((grade_counts["E"] / total_students) * 100, 1), "color": "#f57c00"},
-        {"grade": "F (0-39)",  "count": grade_counts["F"], "pct": round((grade_counts["F"] / total_students) * 100, 1), "color": "#d32f2f"},
+        {"grade": "F (0-39)", "count": grade_counts["F"], "pct": round((grade_counts["F"] / total_students) * 100, 1), "color": "#d32f2f"},
     ]
 
     context = {
@@ -516,28 +350,16 @@ def result_sheet(request, result_sheet_id):
         "total_students": len(result_rows),
     }
 
-    return render(
-        request,
-        "results/result_sheet.html",
-        context,
-    )
+    return render(request, "results/result_sheet.html", context)
 
 
-
-
-@login_required
+@role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def teacher_result_entry(request, assignment_id):
-    teacher = get_object_or_404(
-        Staff,
-        user=request.user,
-        active=True,
-    )
+    teacher = get_object_or_404(Staff, user=request.user, active=True)
 
     assignment = get_object_or_404(
         TeacherSubject.objects.select_related(
-            "academic_class",
-            "class_arm",
-            "subject",
+            "academic_class", "class_arm", "subject"
         ),
         pk=assignment_id,
         teacher=teacher,
@@ -545,50 +367,35 @@ def teacher_result_entry(request, assignment_id):
     )
 
     academic_session = get_active_session()
-
     if not academic_session:
-        messages.error(
-            request,
-            "No active academic session has been set.",
-        )
+        messages.error(request, "No active academic session has been set.")
         return redirect("staff:teacher_dashboard")
 
     selected_term = get_active_term(academic_session)
-
     if not selected_term:
-        messages.error(
-            request,
-            "No active academic term has been set.",
-        )
+        messages.error(request, "No active academic term has been set.")
         return redirect("staff:teacher_dashboard")
 
     result_sheet, created = ResultSheet.objects.get_or_create(
         teacher_subject=assignment,
         academic_session=academic_session,
         academic_term=selected_term,
-        defaults={
-            "published": False,
-        },
+        defaults={"published": False},
     )
 
-    # Fetch or locate the corresponding ClassSubject record for this class & subject
     class_subject = ClassSubject.objects.filter(
         academic_class=assignment.academic_class,
         subject=assignment.subject,
     ).first()
 
-    # --------------------------------------------------------------------------
-    # AUTO-SYNC MISSING STUDENTS
-    # --------------------------------------------------------------------------
+    # Auto-Sync Missing Students
     if class_subject:
-        # Fetch all active students currently assigned to this class and arm
         active_class_students = Student.objects.filter(
             academic_class=assignment.academic_class,
             class_arm=assignment.class_arm,
             active=True,
         )
 
-        # Get existing student IDs that already have a mapping
         existing_mapped_student_ids = set(
             StudentSubject.objects.filter(
                 class_subject=class_subject,
@@ -596,26 +403,19 @@ def teacher_result_entry(request, assignment_id):
             ).values_list("student_id", flat=True)
         )
 
-        # Bulk create StudentSubject mappings for newly added students
         unmapped_students = [
-            student
-            for student in active_class_students
-            if student.id not in existing_mapped_student_ids
+            st for st in active_class_students if st.id not in existing_mapped_student_ids
         ]
 
         if unmapped_students:
             StudentSubject.objects.bulk_create(
                 [
-                    StudentSubject(
-                        student=student, class_subject=class_subject
-                    )
-                    for student in unmapped_students
+                    StudentSubject(student=st, class_subject=class_subject)
+                    for st in unmapped_students
                 ]
             )
 
-    assessments = AssessmentType.objects.filter(
-        active=True,
-    ).order_by("order")
+    assessments = AssessmentType.objects.filter(active=True).order_by("order")
 
     student_subjects = StudentSubject.objects.filter(
         class_subject__academic_class=assignment.academic_class,
@@ -623,21 +423,15 @@ def teacher_result_entry(request, assignment_id):
         student__class_arm=assignment.class_arm,
         student__active=True,
     ).select_related(
-        "student__user",
-        "student__class_arm",
-        "class_subject__subject",
+        "student__user", "student__class_arm", "class_subject__subject"
     ).order_by("student__registration_number")
 
     if request.method == "POST":
         if result_sheet.published:
             messages.error(
-                request,
-                "This result has already been published and cannot be edited.",
+                request, "This result sheet is published and cannot be edited."
             )
-            return redirect(
-                "results:teacher_result_entry",
-                assignment_id=assignment.id,
-            )
+            return redirect("results:teacher_result_entry", assignment_id=assignment.id)
 
         with transaction.atomic():
             for student_subject in student_subjects:
@@ -653,63 +447,34 @@ def teacher_result_entry(request, assignment_id):
                     except (ValueError, TypeError, InvalidOperation):
                         continue
 
-                    if score < 0:
-                        score = Decimal("0")
-
-                    if score > assessment.score:
-                        score = Decimal(str(assessment.score))
+                    score = max(Decimal("0"), min(Decimal(str(assessment.score)), score))
 
                     Result.objects.update_or_create(
                         result_sheet=result_sheet,
                         student_subject=student_subject,
                         assessment=assessment,
-                        defaults={
-                            "score": score,
-                        },
+                        defaults={"score": score},
                     )
 
-        messages.success(
-            request,
-            "Results saved successfully.",
-        )
+        messages.success(request, "Results saved successfully.")
+        return redirect("results:teacher_result_entry", assignment_id=assignment.id)
 
-        return redirect(
-            "results:teacher_result_entry",
-            assignment_id=assignment.id,
-        )
-
-    existing_results = Result.objects.filter(
-        result_sheet=result_sheet,
-    )
-
+    existing_results = Result.objects.filter(result_sheet=result_sheet)
     result_map = {
-        (
-            result.student_subject_id,
-            result.assessment_id,
-        ): result.score
-        for result in existing_results
+        (res.student_subject_id, res.assessment_id): res.score
+        for res in existing_results
     }
 
     result_rows = []
-
     for student_subject in student_subjects:
-        cells = []
-        for assessment in assessments:
-            score = result_map.get(
-                (
-                    student_subject.id,
-                    assessment.id,
-                )
-            )
-            cells.append({
+        cells = [
+            {
                 "assessment": assessment,
-                "score": score,
-            })
-
-        result_rows.append({
-            "student_subject": student_subject,
-            "cells": cells,
-        })
+                "score": result_map.get((student_subject.id, assessment.id)),
+            }
+            for assessment in assessments
+        ]
+        result_rows.append({"student_subject": student_subject, "cells": cells})
 
     context = {
         "teacher": teacher,
@@ -721,64 +486,84 @@ def teacher_result_entry(request, assignment_id):
         "result_sheet": result_sheet,
     }
 
+    return render(request, "results/teacher_result_entry.html", context)
+
+
+# -----------------------------------------------------------------------------
+# DOMAIN ASSESSMENTS (AFFECTIVE / PSYCHOMOTOR)
+# -----------------------------------------------------------------------------
+
+
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
+def domain_assessment_list(request):
+    assessments = DomainAssessment.objects.order_by("category", "order")
+    return render(
+        request, "results/domain_assessment_list.html", {"assessments": assessments}
+    )
+
+
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
+def domain_assessment_create(request):
+    if request.method == "POST":
+        form = DomainAssessmentForm(request.POST)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Assessment domain created successfully.")
+            return redirect("results:domain_assessment_list")
+    else:
+        form = DomainAssessmentForm()
+
     return render(
         request,
-        "results/teacher_result_entry.html",
-        context,
+        "results/domain_assessment_form.html",
+        {"form": form, "title": "Create Assessment Domain"},
     )
 
 
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
+def domain_assessment_update(request, pk):
+    assessment = get_object_or_404(DomainAssessment, pk=pk)
+
+    if request.method == "POST":
+        form = DomainAssessmentForm(request.POST, instance=assessment)
+        if form.is_valid():
+            form.save()
+            messages.success(request, "Assessment domain updated successfully.")
+            return redirect("results:domain_assessment_list")
+    else:
+        form = DomainAssessmentForm(instance=assessment)
+
+    return render(
+        request,
+        "results/domain_assessment_form.html",
+        {"form": form, "title": "Edit Assessment Domain"},
+    )
 
 
-
-
-
-
-
-
-
-
-
-@login_required
+@role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def class_teacher_assessment(request, class_arm_id):
-    teacher = get_object_or_404(
-        Staff.objects.select_related("user"),
-        user=request.user,
-        active=True,
-    )
+    teacher = get_object_or_404(Staff.objects.select_related("user"), user=request.user, active=True)
 
     class_teacher = get_object_or_404(
-        ClassTeacher.objects.select_related(
-            "class_arm",
-            "teacher",
-        ),
+        ClassTeacher.objects.select_related("class_arm", "teacher"),
         teacher=teacher,
         class_arm_id=class_arm_id,
         active=True,
     )
 
     class_arm = class_teacher.class_arm
-
     academic_session = get_active_session()
 
     if not academic_session:
-        messages.error(
-            request,
-            "No active academic session has been set.",
-        )
+        messages.error(request, "No active academic session has been set.")
         return redirect("staff:teacher_dashboard")
 
-    terms = AcademicTerm.objects.filter(
-        academic_session=academic_session,
-    ).order_by("start_date")
-
+    terms = AcademicTerm.objects.filter(academic_session=academic_session).order_by("start_date")
     selected_term_id = request.GET.get("term")
 
     if selected_term_id:
         selected_term = get_object_or_404(
-            AcademicTerm,
-            pk=selected_term_id,
-            academic_session=academic_session,
+            AcademicTerm, pk=selected_term_id, academic_session=academic_session
         )
     else:
         selected_term = get_active_term(academic_session)
@@ -790,7 +575,6 @@ def class_teacher_assessment(request, class_arm_id):
     ).select_related("user").order_by("registration_number")
 
     assessments = DomainAssessment.objects.filter(active=True)
-
     psychomotor = assessments.filter(category="psychomotor").order_by("order", "name")
     affective = assessments.filter(category="affective").order_by("order", "name")
 
@@ -800,46 +584,27 @@ def class_teacher_assessment(request, class_arm_id):
         academic_term=selected_term,
     )
 
-    rating_map = {
-        (
-            item.student_id,
-            item.assessment_id,
-        ): item.rating
-        for item in existing
-    }
+    rating_map = {(item.student_id, item.assessment_id): item.rating for item in existing}
 
     psychomotor_rows = []
     affective_rows = []
 
-    for student in students:
-        psychomotor_completed = sum(
-            1 for assessment in psychomotor
-            if (student.pk, assessment.pk) in rating_map
-        )
-
-        affective_completed = sum(
-            1 for assessment in affective
-            if (student.pk, assessment.pk) in rating_map
-        )
+    for st in students:
+        p_comp = sum(1 for ass in psychomotor if (st.pk, ass.pk) in rating_map)
+        a_comp = sum(1 for ass in affective if (st.pk, ass.pk) in rating_map)
 
         psychomotor_rows.append({
-            "student": student,
-            "completed_count": psychomotor_completed,
+            "student": st,
+            "completed_count": p_comp,
             "total_count": psychomotor.count(),
-            "completed": (
-                psychomotor_completed == psychomotor.count()
-                and psychomotor.count() > 0
-            ),
+            "completed": (p_comp == psychomotor.count() and psychomotor.count() > 0),
         })
 
         affective_rows.append({
-            "student": student,
-            "completed_count": affective_completed,
+            "student": st,
+            "completed_count": a_comp,
             "total_count": affective.count(),
-            "completed": (
-                affective_completed == affective.count()
-                and affective.count() > 0
-            ),
+            "completed": (a_comp == affective.count() and affective.count() > 0),
         })
 
     context = {
@@ -855,79 +620,13 @@ def class_teacher_assessment(request, class_arm_id):
         "students": students,
     }
 
-    return render(
-        request,
-        "results/class_teacher_assessment.html",
-        context,
-    )
+    return render(request, "results/class_teacher_assessment.html", context)
 
 
-@login_required
-def domain_assessment_list(request):
-    assessments = DomainAssessment.objects.order_by("category", "order")
-    return render(
-        request,
-        "results/domain_assessment_list.html",
-        {"assessments": assessments},
-    )
-
-
-@login_required
-def domain_assessment_create(request):
-    if request.method == "POST":
-        form = DomainAssessmentForm(request.POST)
-        if form.is_valid():
-            form.save()
-            messages.success(
-                request,
-                "Assessment domain created successfully.",
-            )
-            return redirect("results:domain_assessment_list")
-    else:
-        form = DomainAssessmentForm()
-
-    return render(
-        request,
-        "results/domain_assessment_form.html",
-        {
-            "form": form,
-            "title": "Create Assessment Domain",
-        },
-    )
-
-
-@login_required
-def domain_assessment_update(request, pk):
-    assessment = get_object_or_404(DomainAssessment, pk=pk)
-
-    if request.method == "POST":
-        form = DomainAssessmentForm(request.POST, instance=assessment)
-        if form.is_valid():
-            form.save()
-            messages.success(
-                request,
-                "Assessment updated successfully.",
-            )
-            return redirect("results:domain_assessment_list")
-    else:
-        form = DomainAssessmentForm(instance=assessment)
-
-    return render(
-        request,
-        "results/domain_assessment_form.html",
-        {
-            "form": form,
-            "title": "Edit Assessment Domain",
-        },
-    )
-
-
-@login_required
+@role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def student_domain_assessment(request, student_id):
     student = get_object_or_404(
-        Student.objects.select_related("user", "class_arm"),
-        pk=student_id,
-        active=True,
+        Student.objects.select_related("user", "class_arm"), pk=student_id, active=True
     )
 
     class_teacher = get_object_or_404(
@@ -938,12 +637,8 @@ def student_domain_assessment(request, student_id):
     )
 
     academic_session = get_active_session()
-
     if not academic_session:
-        messages.error(
-            request,
-            "No active academic session has been set.",
-        )
+        messages.error(request, "No active academic session has been set.")
         return redirect("staff:teacher_dashboard")
 
     terms = AcademicTerm.objects.filter(academic_session=academic_session).order_by("start_date")
@@ -951,45 +646,39 @@ def student_domain_assessment(request, student_id):
 
     if selected_term_id:
         selected_term = get_object_or_404(
-            AcademicTerm,
-            pk=selected_term_id,
-            academic_session=academic_session,
+            AcademicTerm, pk=selected_term_id, academic_session=academic_session
         )
     else:
         selected_term = get_active_term(academic_session)
 
     category = request.GET.get("category", request.POST.get("category", "affective"))
-
     assessments = DomainAssessment.objects.filter(
-        category=category,
-        active=True,
+        category=category, active=True
     ).order_by("order", "name")
 
     if request.method == "POST":
-        for assessment in assessments:
-            raw_rating = request.POST.get(f"rating_{assessment.id}")
-            if not raw_rating:
-                continue
+        with transaction.atomic():
+            for assessment in assessments:
+                raw_rating = request.POST.get(f"rating_{assessment.id}")
+                if not raw_rating:
+                    continue
 
-            try:
-                rating = int(raw_rating)
-            except ValueError:
-                continue
+                try:
+                    rating = int(raw_rating)
+                except ValueError:
+                    continue
 
-            rating = max(1, min(5, rating))
+                rating = max(1, min(5, rating))
 
-            StudentDomainAssessment.objects.update_or_create(
-                student=student,
-                assessment=assessment,
-                academic_session=academic_session,
-                academic_term=selected_term,
-                defaults={"rating": rating},
-            )
+                StudentDomainAssessment.objects.update_or_create(
+                    student=student,
+                    assessment=assessment,
+                    academic_session=academic_session,
+                    academic_term=selected_term,
+                    defaults={"rating": rating},
+                )
 
-        messages.success(
-            request,
-            "Student assessment saved successfully.",
-        )
+        messages.success(request, "Student assessment saved successfully.")
         return redirect("results:student_domain_assessment", student_id=student.id)
 
     existing = StudentDomainAssessment.objects.filter(
@@ -1003,13 +692,7 @@ def student_domain_assessment(request, student_id):
     for assessment in assessments:
         assessment.current_rating = ratings.get(assessment.id)
 
-    rating_choices = [
-        (1, "Poor"),
-        (2, "Fair"),
-        (3, "Good"),
-        (4, "Very Good"),
-        (5, "Excellent"),
-    ]
+    rating_choices = [(1, "Poor"), (2, "Fair"), (3, "Good"), (4, "Very Good"), (5, "Excellent")]
 
     context = {
         "student": student,
@@ -1024,53 +707,26 @@ def student_domain_assessment(request, student_id):
         "rating_choices": rating_choices,
     }
 
-    return render(
-        request,
-        "results/student_domain_assessment.html",
-        context,
-    )
+    return render(request, "results/student_domain_assessment.html", context)
 
 
-@login_required
+@role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def domain_assessment(request, class_arm_id, term_id):
-    class_arm = get_object_or_404(
-        ClassArm.objects.select_related("academic_class"),
-        pk=class_arm_id,
-    )
+    class_arm = get_object_or_404(ClassArm.objects.select_related("academic_class"), pk=class_arm_id)
+    academic_term = get_object_or_404(AcademicTerm.objects.select_related("academic_session"), pk=term_id)
 
-    academic_term = get_object_or_404(
-        AcademicTerm.objects.select_related("academic_session"),
-        pk=term_id,
-    )
-
-    students = Student.objects.filter(
-        class_arm=class_arm,
-        active=True,
-    ).select_related("user").order_by("user__first_name", "user__last_name")
-
-    assessments = DomainAssessment.objects.filter(active=True).order_by(
-        "category", "order", "name"
-    )
+    students = Student.objects.filter(class_arm=class_arm, active=True).select_related("user").order_by("user__first_name", "user__last_name")
+    assessments = DomainAssessment.objects.filter(active=True).order_by("category", "order", "name")
 
     selected_student_id = request.GET.get("student")
     selected_student = None
 
     if selected_student_id:
-        selected_student = get_object_or_404(
-            Student,
-            pk=selected_student_id,
-            class_arm=class_arm,
-            active=True,
-        )
+        selected_student = get_object_or_404(Student, pk=selected_student_id, class_arm=class_arm, active=True)
 
     if request.method == "POST":
         student_id = request.POST.get("student")
-        selected_student = get_object_or_404(
-            Student,
-            pk=student_id,
-            class_arm=class_arm,
-            active=True,
-        )
+        selected_student = get_object_or_404(Student, pk=student_id, class_arm=class_arm, active=True)
 
         with transaction.atomic():
             for assessment in assessments:
@@ -1086,21 +742,10 @@ def domain_assessment(request, class_arm_id, term_id):
                     defaults={"rating": rating},
                 )
 
-        messages.success(
-            request,
-            f"Domain assessments saved for {selected_student.full_name}.",
-        )
-
-        return redirect(
-            "staff:domain_assessment",
-            class_arm_id=class_arm.id,
-            term_id=academic_term.id,
-        )
+        messages.success(request, f"Domain assessments saved for {selected_student.full_name}.")
+        return redirect("results:domain_assessment", class_arm_id=class_arm.id, term_id=academic_term.id)
 
     existing = {}
-
-    
-
     if selected_student:
         records = StudentDomainAssessment.objects.filter(
             student=selected_student,
@@ -1114,7 +759,7 @@ def domain_assessment(request, class_arm_id, term_id):
 
     return render(
         request,
-        "staff/domain_assessment.html",
+        "results/domain_assessment.html",
         {
             "class_arm": class_arm,
             "academic_term": academic_term,
@@ -1126,13 +771,15 @@ def domain_assessment(request, class_arm_id, term_id):
         },
     )
 
-@login_required
+
+# -----------------------------------------------------------------------------
+# CLASS TEACHER COMMENTS
+# -----------------------------------------------------------------------------
+
+
+@role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def class_teacher_comment(request, class_arm_id):
-    teacher = get_object_or_404(
-        Staff.objects.select_related("user"),
-        user=request.user,
-        active=True,
-    )
+    teacher = get_object_or_404(Staff.objects.select_related("user"), user=request.user, active=True)
 
     class_teacher = get_object_or_404(
         ClassTeacher.objects.select_related("class_arm"),
@@ -1145,19 +792,12 @@ def class_teacher_comment(request, class_arm_id):
     academic_session = get_active_session()
 
     if not academic_session:
-        messages.error(
-            request,
-            "No active academic session has been set.",
-        )
+        messages.error(request, "No active academic session has been set.")
         return redirect("staff:teacher_dashboard")
 
     selected_term = get_active_term(academic_session)
-
     if not selected_term:
-        messages.error(
-            request,
-            "No active academic term has been set.",
-        )
+        messages.error(request, "No active academic term has been set.")
         return redirect("staff:teacher_dashboard")
 
     students = Student.objects.filter(
@@ -1170,8 +810,7 @@ def class_teacher_comment(request, class_arm_id):
         with transaction.atomic():
             for student in students:
                 comment_text = request.POST.get(f"comment_{student.id}", "").strip()
-                
-                # Update or create the comment record for each student
+
                 if comment_text:
                     ClassTeacherComment.objects.update_or_create(
                         student=student,
@@ -1183,17 +822,15 @@ def class_teacher_comment(request, class_arm_id):
                         },
                     )
                 else:
-                    # Optional: Remove empty comments if cleared
                     ClassTeacherComment.objects.filter(
                         student=student,
                         academic_session=academic_session,
                         academic_term=selected_term,
                     ).delete()
 
-        messages.success( request, "Class teacher comments updated successfully.")
+        messages.success(request, "Class teacher comments updated successfully.")
         return redirect(request.path)
 
-    # Fetch existing comments mapping
     existing_comments = ClassTeacherComment.objects.filter(
         student__in=students,
         academic_session=academic_session,
@@ -1219,8 +856,4 @@ def class_teacher_comment(request, class_arm_id):
         "students": students,
     }
 
-    return render(
-        request,
-        "results/class_teacher_comment.html",
-        context,
-    )
+    return render(request, "results/class_teacher_comment.html", context)

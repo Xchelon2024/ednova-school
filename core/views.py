@@ -9,7 +9,8 @@ staff_required = user_passes_test(lambda u: u.is_staff or u.is_superuser)
 
 
 @login_required
-@staff_required
+# Strict Admin-only action
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def school_list(request):
     return render(request, "core/school_list.html", {
         "schools": School.objects.all().order_by("name"),
@@ -17,7 +18,8 @@ def school_list(request):
 
 
 @login_required
-@staff_required
+# Strict Admin-only action
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def school_create(request):
     form = SchoolForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
@@ -31,7 +33,7 @@ def school_create(request):
 
 
 @login_required
-@staff_required
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def school_update(request, pk):
     school = get_object_or_404(School, pk=pk)
     form = SchoolForm(request.POST or None, request.FILES or None, instance=school)
@@ -46,7 +48,7 @@ def school_update(request, pk):
 
 
 @login_required
-@staff_required
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def school_delete(request, pk):
     school = get_object_or_404(School, pk=pk)
     if request.method == "POST":

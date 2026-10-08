@@ -1,35 +1,32 @@
+import base64
 from decimal import Decimal
 from io import BytesIO
-from datetime import timedelta
+import mimetypes
 
-from django.views import View
-
-from django.shortcuts import render, get_object_or_404, redirect
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.db.models import Count, Q, Sum
 from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.views import View
 from django.views.decorators.http import require_POST
-
 from xhtml2pdf import pisa
 
-from apps.academics.models import AcademicClass, AcademicSession, AcademicTerm, ClassArm, ClassSubject
+from apps.accounts.decorators import role_required
+from apps.accounts.models import User
+from apps.academics.models import (
+    AcademicClass,
+    AcademicSession,
+    AcademicTerm,
+    ClassArm,
+    ClassSubject,
+)
 from apps.attendance.models import AttendanceRecord
 from apps.finance.models import Invoice, ResultAccessControl
 from apps.finance.services import can_access_results
-from apps.results.models import (
-    AssessmentType,
-    Result,
-    StudentDomainAssessment,
-)
-from apps.students.models import Student
-from core.models import School
-from apps.results.report_utils import get_domain_ratings, RATING_SCALE
-from apps.staff.models import Staff, TeacherSubject, ClassTeacher
-
-from django.core.exceptions import PermissionDenied
-
 from apps.results.models import (
     AssessmentType,
     ClassTeacherComment,
@@ -38,13 +35,49 @@ from apps.results.models import (
     ResultSheet,
     StudentDomainAssessment,
 )
+from apps.results.report_utils import RATING_SCALE, get_domain_ratings
+from apps.staff.models import ClassTeacher, Staff, TeacherSubject
+from apps.students.models import Student
+from core.models import School
 
 
-# ==========================================
-# REPORT CARD DASHBOARD & ACCESS
-# ==========================================
+# -----------------------------------------------------------------------------
+# HELPER UTILITIES
+# -----------------------------------------------------------------------------
 
-@login_required
+def image_data_uri(image_field):
+    """Embed an uploaded image in HTML/PDF context as a Base64 URI."""
+    if not image_field:
+        return ""
+    try:
+        with image_field.open("rb") as f:
+            data = base64.b64encode(f.read()).decode()
+    except Exception:
+        return ""
+    mime = mimetypes.guess_type(image_field.name)[0] or "image/jpeg"
+    return f"data:{mime};base64,{data}"
+
+
+def grade_for(percentage):
+    """Utility to return standard grade and qualitative remark based on percentage score."""
+    if percentage >= 70:
+        return "A", "Distinction"
+    if percentage >= 60:
+        return "B", "Very Good"
+    if percentage >= 50:
+        return "C", "Credit"
+    if percentage >= 45:
+        return "D", "Pass"
+    if percentage >= 40:
+        return "E", "Pass"
+    return "F", "Fail"
+
+
+# =============================================================================
+# REPORT CARD DASHBOARD & RESULT ACCESS CONTROL
+# =============================================================================
+
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN, User.Role.TEACHER])
 def report_card_dashboard(request):
     session = (
         AcademicSession.objects.filter(is_current=True).first()
@@ -87,8 +120,8 @@ def report_card_dashboard(request):
                 fee_structure__academic_term=term,
             )
 
-            total_billed = sum(invoice.total_amount for invoice in invoices)
-            total_paid = sum(invoice.amount_paid for invoice in invoices)
+            total_billed = sum(inv.total_amount for inv in invoices)
+            total_paid = sum(inv.amount_paid for inv in invoices)
             balance = total_billed - total_paid
 
             if total_billed <= 0 or total_paid <= 0:
@@ -139,7 +172,7 @@ def report_card_dashboard(request):
     return render(request, "reports/report_card_dashboard.html", context)
 
 
-@login_required
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 @require_POST
 def toggle_result_access(request, student_id):
     student = get_object_or_404(Student.objects.select_related("user"), pk=student_id)
@@ -161,16 +194,9 @@ def toggle_result_access(request, student_id):
     return redirect("reports:report_card_dashboard")
 
 
-# ==========================================
-# SINGLE STUDENT REPORT (ADMIN / TEACHER VIEW)
-# ==========================================
-
-
-
-
-# ==========================================
-# PERSONAL STUDENT REPORT (PORTAL VIEW)
-# ==========================================
+# =============================================================================
+# INDIVIDUAL STUDENT REPORT CARD VIEW
+# =============================================================================
 
 @login_required
 def student_report(request, student_id):
@@ -179,24 +205,18 @@ def student_report(request, student_id):
         pk=student_id,
     )
 
+    is_admin = request.user.role in [User.Role.ADMIN, User.Role.SUPER_ADMIN]
+    is_teacher = request.user.role == User.Role.TEACHER
 
-
-    is_admin = request.user.is_staff or request.user.is_superuser
-
-    if not is_admin and student.user_id != request.user.id:
+    # Students can only view their own report card
+    if not (is_admin or is_teacher) and student.user_id != request.user.id:
         raise PermissionDenied
 
+    # Access control verification for student view
     if not is_admin and not can_access_results(student):
         messages.warning(
             request,
             "Your result access has been restricted. Please contact the school accounts office.",
-        )
-        return redirect("students:dashboard")
-
-    if not can_access_results(student):
-        messages.warning(
-            request, 
-            "Your result access has been restricted. Please contact the school accounts office."
         )
         return redirect("students:dashboard")
 
@@ -217,21 +237,19 @@ def student_report(request, student_id):
     else:
         term = (
             AcademicTerm.objects.filter(academic_session=session, is_current=True).first()
-            if session else None
+            if session
+            else None
         ) or (
             AcademicTerm.objects.filter(academic_session=session).first()
-            if session else AcademicTerm.objects.first()
+            if session
+            else AcademicTerm.objects.first()
         )
 
     if not session or not term:
         messages.error(request, "No valid academic session or term found.")
         return redirect("reports:report_card_dashboard")
 
-   
-    
-    assessments = list( 
-        AssessmentType.objects.filter(active=True).order_by("order")
-)
+    assessments = list(AssessmentType.objects.filter(active=True).order_by("order"))
 
     results = Result.objects.filter(
         student_subject__student=student,
@@ -241,20 +259,21 @@ def student_report(request, student_id):
         "student_subject__class_subject__subject",
         "assessment",
     ).order_by("student_subject__class_subject__subject__name", "assessment__order")
+
     if not is_admin:
         results = results.filter(result_sheet__published=True)
 
     subject_map = {}
-    for result in results:
-        subject = result.student_subject.class_subject.subject
+    for res in results:
+        subject = res.student_subject.class_subject.subject
         if subject.id not in subject_map:
             subject_map[subject.id] = {
                 "subject": subject,
                 "scores": {},
-                "total": 0,
+                "total": Decimal("0"),
             }
-        subject_map[subject.id]["scores"][result.assessment_id] = result.score
-        subject_map[subject.id]["total"] += result.score
+        subject_map[subject.id]["scores"][res.assessment_id] = res.score
+        subject_map[subject.id]["total"] += res.score
 
     max_total = sum(getattr(asm, "score", 100) for asm in assessments) or 100
 
@@ -267,22 +286,10 @@ def student_report(request, student_id):
             }
             for assessment in assessments
         ]
-        
-        total = data["total"]
-        average = (total / max_total * 100) if max_total else 0
 
-        if average >= 70:
-            grade = "A"
-        elif average >= 60:
-            grade = "B"
-        elif average >= 50:
-            grade = "C"
-        elif average >= 45:
-            grade = "D"
-        elif average >= 40:
-            grade = "E"
-        else:
-            grade = "F"
+        total = data["total"]
+        average = (float(total) / max_total * 100) if max_total else 0
+        grade, remark = grade_for(average)
 
         report_rows.append({
             "subject": data["subject"],
@@ -290,12 +297,13 @@ def student_report(request, student_id):
             "total": total,
             "average": round(average, 2),
             "grade": grade,
+            "remark": remark,
         })
 
     overall_total = sum(row["total"] for row in report_rows)
-    overall_average = (overall_total / len(report_rows)) if report_rows else 0
+    overall_average = (float(overall_total) / len(report_rows)) if report_rows else 0
 
-    # Position Computation
+    # Class Position Calculation
     class_students = Student.objects.filter(class_arm=student.class_arm, active=True)
     class_population = class_students.count()
 
@@ -304,11 +312,12 @@ def student_report(request, student_id):
             student_subject__student__class_arm=student.class_arm,
             result_sheet__academic_session=session,
             result_sheet__academic_term=term,
+            result_sheet__published=True,
         )
         .values("student_subject__student")
         .annotate(
             total_score=Sum("score"),
-            subject_count=Count("student_subject__class_subject__subject", distinct=True)
+            subject_count=Count("student_subject__class_subject__subject", distinct=True),
         )
     )
 
@@ -317,7 +326,7 @@ def student_report(request, student_id):
         avg = item["total_score"] / item["subject_count"] if item["subject_count"] else 0
         student_ranks.append({
             "student_id": item["student_subject__student"],
-            "average": float(avg)
+            "average": float(avg),
         })
 
     student_ranks.sort(key=lambda x: x["average"], reverse=True)
@@ -333,7 +342,7 @@ def student_report(request, student_id):
             student_position = rank
             break
 
-    # Attendance
+    # Attendance Data
     attendance_records = AttendanceRecord.objects.filter(
         student=student,
         academic_session=session,
@@ -344,8 +353,17 @@ def student_report(request, student_id):
     times_late = attendance_records.filter(status="late").count()
     school_days = attendance_records.count()
 
-    # Domains
-    domain_data = get_domain_ratings([student], session, term)[student.id]
+    # Domains Rating Resolution
+    domain_data = get_domain_ratings([student], session, term).get(
+        student.id, {"affective": {}, "psychomotor": {}}
+    )
+
+    # Class Teacher Comment
+    comment_obj = ClassTeacherComment.objects.filter(
+        student=student, academic_session=session, academic_term=term
+    ).first()
+    teacher_remark = comment_obj.comment if comment_obj else ""
+
     context = {
         "student": student,
         "session": session,
@@ -365,57 +383,27 @@ def student_report(request, student_id):
         "affective_ratings": domain_data["affective"],
         "psychomotor_ratings": domain_data["psychomotor"],
         "rating_scale": RATING_SCALE,
+        "teacher_remark": teacher_remark,
     }
-    
+
     return render(request, "students/report_card.html", context)
 
 
-# ==========================================
+# =============================================================================
 # BULK CLASS REPORT PDF GENERATION
-# ==========================================
+# =============================================================================
 
-
-
-
-
-def image_data_uri(image_field):
-    """Embed an uploaded image in the PDF (avoids file path problems on Windows)."""
-    if not image_field:
-        return ""
-    try:
-        with image_field.open("rb") as f:
-            data = base64.b64encode(f.read()).decode()
-    except Exception:
-        return ""
-    mime = mimetypes.guess_type(image_field.name)[0] or "image/jpeg"
-    return f"data:{mime};base64,{data}"
-
-
-def grade_for(percentage):
-    if percentage >= 70:
-        return "A", "Distinction"
-    if percentage >= 60:
-        return "B", "Very Good"
-    if percentage >= 50:
-        return "C", "Credit"
-    if percentage >= 45:
-        return "D", "Pass"
-    if percentage >= 40:
-        return "E", "Pass"
-    return "F", "Fail"
-
-
-@login_required
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN, User.Role.TEACHER])
 def generate_bulk_class_report_pdf(request, class_arm_id, session_id, term_id):
     class_arm = get_object_or_404(ClassArm, id=class_arm_id)
     session = get_object_or_404(AcademicSession, id=session_id)
     term = get_object_or_404(AcademicTerm, id=term_id)
 
-    # Only admins and this class's teacher may download the whole class
-    is_admin = request.user.is_staff or request.user.is_superuser
+    is_admin = request.user.role in [User.Role.ADMIN, User.Role.SUPER_ADMIN]
     is_class_teacher = ClassTeacher.objects.filter(
         teacher__user=request.user, class_arm=class_arm, active=True
     ).exists()
+
     if not (is_admin or is_class_teacher):
         raise PermissionDenied
 
@@ -432,12 +420,13 @@ def generate_bulk_class_report_pdf(request, class_arm_id, session_id, term_id):
     school_info = School.objects.order_by("id").first()
     logo_uri = image_data_uri(school_info.logo) if school_info else ""
 
-    # ---- Class positions ----
+    # Class Position Map
     aggregated = (
         Result.objects.filter(
             student_subject__student__class_arm=class_arm,
             result_sheet__academic_session=session,
             result_sheet__academic_term=term,
+            result_sheet__published=True,
         )
         .values("student_subject__student")
         .annotate(
@@ -459,18 +448,19 @@ def generate_bulk_class_report_pdf(request, class_arm_id, session_id, term_id):
             previous = item["average"]
         position_map[item["student_id"]] = rank
 
-    # ---- Load everything for the class in a few queries ----
+    # Pre-fetch Student Results
     results_by_student = {}
-    for result in (
+    for res in (
         Result.objects.filter(
             student_subject__student__in=students,
             result_sheet__academic_session=session,
             result_sheet__academic_term=term,
+            result_sheet__published=True,
         )
         .select_related("student_subject__class_subject__subject")
         .order_by("student_subject__class_subject__subject__name", "assessment__order")
     ):
-        results_by_student.setdefault(result.student_subject.student_id, []).append(result)
+        results_by_student.setdefault(res.student_subject.student_id, []).append(res)
 
     attendance_map = {}
     for row in (
@@ -491,22 +481,21 @@ def generate_bulk_class_report_pdf(request, class_arm_id, session_id, term_id):
         )
     }
 
-    # ---- Build each student's report ----
     students_data = []
     for student in students:
         subject_map = {}
-        for result in results_by_student.get(student.id, []):
-            subject = result.student_subject.class_subject.subject
+        for res in results_by_student.get(student.id, []):
+            subject = res.student_subject.class_subject.subject
             entry = subject_map.setdefault(
                 subject.id, {"subject": subject, "scores": {}, "total": Decimal("0")}
             )
-            entry["scores"][result.assessment_id] = result.score
-            entry["total"] += result.score
+            entry["scores"][res.assessment_id] = res.score
+            entry["total"] += res.score
 
         report_rows = []
         for data in subject_map.values():
             total = data["total"]
-            percentage = total / max_total * 100
+            percentage = (float(total) / max_total * 100) if max_total else 0
             grade, remark = grade_for(percentage)
             report_rows.append({
                 "subject": data["subject"],
@@ -521,10 +510,12 @@ def generate_bulk_class_report_pdf(request, class_arm_id, session_id, term_id):
             })
 
         overall_total = sum((row["total"] for row in report_rows), Decimal("0"))
-        overall_average = overall_total / len(report_rows) if report_rows else Decimal("0")
+        overall_average = (
+            float(overall_total) / len(report_rows) if report_rows else 0.0
+        )
 
         counts = attendance_map.get(student.id, {})
-        domains = domain_map.get(student.id, {"affective": [], "psychomotor": []})
+        domains = domain_map.get(student.id, {"affective": {}, "psychomotor": {}})
         photo = getattr(student, "passport", None) or getattr(student.user, "profile_picture", None)
 
         students_data.append({
@@ -568,36 +559,40 @@ def generate_bulk_class_report_pdf(request, class_arm_id, session_id, term_id):
     return HttpResponse("Error generating PDF", status=500)
 
 
-
+# =============================================================================
+# ANNUAL REPORT CARD VIEW (3RD TERM)
+# =============================================================================
 
 class AnnualReportCardView(View):
     def get(self, request, student_id, session_id):
         student = get_object_or_404(Student, pk=student_id)
         session = get_object_or_404(AcademicSession, pk=session_id)
-        
-        # 1. Enforce 3rd Term Active Check
+
+        # Access check
+        is_admin = request.user.role in [User.Role.ADMIN, User.Role.SUPER_ADMIN]
+        if not is_admin and student.user_id != request.user.id:
+            raise PermissionDenied
+
         current_term = AcademicTerm.objects.filter(
-            academic_session=session, 
-            is_current=True
+            academic_session=session, is_current=True
         ).first()
 
         if current_term and "third" not in current_term.name.lower() and "3rd" not in current_term.name.lower():
-            messages.warning(request, "Annual Report Cards are only available during the 3rd Term.")
+            messages.warning(
+                request, "Annual Report Cards are only available during the 3rd Term."
+            )
             return redirect("students:dashboard")
 
-        # 2. Query all results for this student in this session directly
         results = Result.objects.filter(
             student_subject__student=student,
             result_sheet__academic_session=session,
+            result_sheet__published=True,
         ).select_related(
             "student_subject__class_subject__subject",
-            "result_sheet__academic_term"
+            "result_sheet__academic_term",
         )
 
-        # 3. Pivot results by Subject ID
-        # Format: { subject_id: { 'subject': subject_obj, 'first': Decimal, 'second': Decimal, 'third': Decimal, 'has_1': bool, ... } }
         subject_map = {}
-
         for res in results:
             subject = res.student_subject.class_subject.subject
             term_name = res.result_sheet.academic_term.name.lower()
@@ -623,13 +618,11 @@ class AnnualReportCardView(View):
                 subject_map[subject.id]["third_term"] += res.score
                 subject_map[subject.id]["has_third"] = True
 
-        # 4. If no student results were found via direct results, fall back to ClassSubject list
-        if not subject_map and hasattr(student, 'class_arm') and student.class_arm:
-            # Check if ClassSubject links to class_arm or academic_class
+        if not subject_map and hasattr(student, "class_arm") and student.class_arm:
             class_subjects = ClassSubject.objects.filter(
                 academic_class=student.class_arm.academic_class
-            ).select_related('subject')
-            
+            ).select_related("subject")
+
             for cs in class_subjects:
                 subject_map[cs.subject.id] = {
                     "subject": cs.subject,
@@ -641,7 +634,6 @@ class AnnualReportCardView(View):
                     "has_third": False,
                 }
 
-        # 5. Build presentation table rows (0 for missing terms, divide by 3)
         subject_results = []
         for data in subject_map.values():
             total_score = data["first_term"] + data["second_term"] + data["third_term"]
@@ -655,20 +647,9 @@ class AnnualReportCardView(View):
                 "annual_average": annual_avg,
             })
 
-        # 6. Evaluate Promotion Status
-        # Pass calculated subject_results into the evaluation function
-        promotion_result = evaluate_student_annual_promotion(student, session, subject_results=subject_results)
-
         context = {
             "student": student,
             "session": session,
-            "promotion_result": promotion_result,
             "subject_results": subject_results,
-
-
         }
         return render(request, "reports/annual_report.html", context)
-
-
-
-

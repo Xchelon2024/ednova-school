@@ -1,110 +1,119 @@
-from django.shortcuts import render, redirect
-from django.shortcuts import get_object_or_404, render
-from .forms import StudentAdmissionForm, StudentUpdateForm
-from .services import StudentAdmissionService
-from .models import Student
-from django.contrib.auth.decorators import login_required
-from apps.accounts.models import User
-from apps.results.models import Result
-from apps.academics.models import AcademicSession, AcademicTerm
-from apps.results.models import Result, ResultSheet
+import io
+import csv
 from decimal import Decimal
-from apps.finance.models import Invoice, Payment
-from collections import OrderedDict
-from apps.finance.services import can_access_results
-
-from apps.attendance.models import AttendanceRecord
-from apps.announcements.models import Announcement
-
+import pandas as pd
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
-
-from django.db import transaction
-
-from apps.academics.models import AcademicClass, ClassArm
-from .forms import StudentBulkUploadForm
-
-
-import csv
-
-
-import io
-import pandas as pd
-from django.db import transaction
-from django.shortcuts import render, redirect
-from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
-
+from apps.accounts.decorators import role_required
+from apps.accounts.models import User
+from apps.academics.models import (
+    AcademicClass,
+    AcademicSession,
+    AcademicTerm,
+    ClassArm,
+    ClassSubject,
+)
+from apps.announcements.models import Announcement
+from apps.attendance.models import AttendanceRecord
+from apps.finance.models import Invoice, Payment
+from apps.finance.services import can_access_results
+from apps.results.models import Result, ResultSheet
 from core.choices import GenderChoices
-# Import StudentAdmissionService from your service module
-# from .services import StudentAdmissionService
+
+from .forms import (
+    StudentAdmissionForm,
+    StudentBulkUploadForm,
+    StudentUpdateForm,
+)
+from .models import Student, StudentSubject
+from .services import StudentAdmissionService
+
+User = get_user_model()
 
 
+# -----------------------------------------------------------------------------
+# HELPER UTILITIES
+# -----------------------------------------------------------------------------
 
 
+def get_active_session():
+    """Helper to retrieve active AcademicSession."""
+    if hasattr(AcademicSession, "is_active"):
+        return AcademicSession.objects.filter(is_active=True).first()
+    return AcademicSession.objects.filter(is_current=True).first()
+
+
+def get_active_term(academic_session):
+    """Helper to retrieve active AcademicTerm for a session."""
+    if not academic_session:
+        return None
+    if hasattr(AcademicTerm, "is_active"):
+        term = AcademicTerm.objects.filter(
+            academic_session=academic_session, is_active=True
+        ).first()
+    else:
+        term = AcademicTerm.objects.filter(
+            academic_session=academic_session, is_current=True
+        ).first()
+    return term or AcademicTerm.objects.filter(
+        academic_session=academic_session
+    ).order_by("start_date").first()
+
+
+def auto_sync_student_subjects(student):
+    """Ensures a newly added student is linked to all existing ClassSubjects for their class."""
+    class_subjects = ClassSubject.objects.filter(
+        academic_class=student.academic_class,
+        active=True,
+    )
+    existing_subject_ids = set(
+        StudentSubject.objects.filter(student=student).values_list(
+            "class_subject_id", flat=True
+        )
+    )
+
+    new_mappings = [
+        StudentSubject(student=student, class_subject=cs)
+        for cs in class_subjects
+        if cs.id not in existing_subject_ids
+    ]
+
+    if new_mappings:
+        StudentSubject.objects.bulk_create(new_mappings)
+
+
+# -----------------------------------------------------------------------------
+# STUDENT DASHBOARD & PROFILE VIEWS (STUDENTS)
+# -----------------------------------------------------------------------------
 
 
 @login_required
 def student_dashboard(request):
-
     if request.user.role != User.Role.STUDENT:
         return redirect("dashboard")
 
-    student = request.user.student_profile
+    student = getattr(request.user, "student_profile", None)
+    if not student:
+        messages.error(request, "Student profile not found.")
+        return redirect("dashboard")
+
     result_access_allowed = can_access_results(student)
 
- 
+    academic_session = get_active_session()
+    current_term = get_active_term(academic_session)
 
-    # -------------------------------------------------
-    # ACTIVE ACADEMIC SESSION
-    # -------------------------------------------------
-
-    academic_session = AcademicSession.objects.filter(
-        is_current=True
-    ).first()
-
-    
-
-
-    # -------------------------------------------------
-    # ACTIVE ACADEMIC TERM
-    # -------------------------------------------------
-
-    current_term = AcademicTerm.objects.filter(
-        academic_session=academic_session,
-        is_current=True,
-    ).first()
-    # -------------------------------------------------
-    # CURRENT TERM
-    # -------------------------------------------------
-
-    current_term = AcademicTerm.objects.filter(
-        academic_session=academic_session,
-        is_current=True,
-    ).first()
-
-
-    # -------------------------------------------------
-    # REGISTERED SUBJECTS
-    # -------------------------------------------------
-
-    subjects = student.subjects.select_related(
-        "class_subject",
-    )
-
+    # Registered Subjects
+    subjects = student.subjects.select_related("class_subject")
     subject_count = subjects.count()
 
-
-    # -------------------------------------------------
-    # FINANCE
-    # -------------------------------------------------
-
-    
-
+    # Financial Information
     invoices = Invoice.objects.filter(
         student=student,
         fee_structure__academic_session=academic_session,
@@ -120,48 +129,22 @@ def student_dashboard(request):
     else:
         current_invoices = invoices
 
-    total_billed = sum(
-        invoice.total_amount
-        for invoice in current_invoices
-    )
-
-    total_paid = sum(
-        invoice.amount_paid
-        for invoice in current_invoices
-    )
-
+    total_billed = sum(inv.total_amount for inv in current_invoices)
+    total_paid = sum(inv.amount_paid for inv in current_invoices)
     outstanding = total_billed - total_paid
 
-    # -------------------------------------------------
-    # LATEST FINANCIAL RECORDS
-    # -------------------------------------------------
-
-    latest_invoice = current_invoices.order_by(
-        "-issue_date",
-        "-id",
-    ).first()
-
+    latest_invoice = current_invoices.order_by("-issue_date", "-id").first()
     latest_payment = (
         Payment.objects.filter(
             invoice__student=student,
             invoice__in=current_invoices,
         )
-        .select_related(
-            "invoice",
-        )
-        .order_by(
-            "-payment_date",
-            "-id",
-        )
+        .select_related("invoice")
+        .order_by("-payment_date", "-id")
         .first()
     )
 
-
-
-    # -------------------------------------------------
-    # CURRENT TERM RESULTS
-    # -------------------------------------------------
-
+    # Recent Results
     recent_results = Result.objects.filter(
         student_subject__student=student,
         result_sheet__academic_session=academic_session,
@@ -181,21 +164,14 @@ def student_dashboard(request):
             result_sheet__academic_term=current_term
         )
 
-    # -------------------------------------------------
-    # SUBJECT RESULT SUMMARY
-    # -------------------------------------------------
-
+    # Subject Result Summary
     result_summaries = []
-
     published_sheets = ResultSheet.objects.filter(
         academic_session=academic_session,
         published=True,
     )
-
     if current_term:
-        published_sheets = published_sheets.filter(
-            academic_term=current_term
-        )
+        published_sheets = published_sheets.filter(academic_term=current_term)
 
     results = Result.objects.filter(
         student_subject__student=student,
@@ -207,30 +183,14 @@ def student_dashboard(request):
     )
 
     subject_results = {}
-
-    for result in results:
-
-        subject = (
-            result.student_subject
-            .class_subject
-            .subject
-        )
-
-        subject_id = subject.pk
-
-        if subject_id not in subject_results:
-            subject_results[subject_id] = {
-                "subject": subject,
-                "total": Decimal("0"),
-            }
-
-        subject_results[subject_id]["total"] += result.score
-
+    for res in results:
+        sub = res.student_subject.class_subject.subject
+        if sub.pk not in subject_results:
+            subject_results[sub.pk] = {"subject": sub, "total": Decimal("0")}
+        subject_results[sub.pk]["total"] += res.score
 
     for data in subject_results.values():
-
         total = data["total"]
-
         if total >= 70:
             grade = "A"
         elif total >= 60:
@@ -250,26 +210,13 @@ def student_dashboard(request):
             "grade": grade,
         })
 
+    overall_average = (
+        sum(item["total"] for item in result_summaries) / len(result_summaries)
+        if result_summaries
+        else Decimal("0")
+    )
 
-    # -------------------------------------------------
-    # OVERALL AVERAGE
-    # -------------------------------------------------
-
-    if result_summaries:
-        overall_average = (
-            sum(
-                item["total"]
-                for item in result_summaries
-            )
-            / len(result_summaries)
-        )
-    else:
-        overall_average = Decimal("0")
-
-    # =====================================================
-    # ATTENDANCE SUMMARY
-    # =====================================================
-
+    # Attendance Records
     attendance_records = (
         student.attendance_records.filter(
             academic_session=academic_session,
@@ -279,57 +226,29 @@ def student_dashboard(request):
         else AttendanceRecord.objects.none()
     )
 
-    attendance_present = attendance_records.filter(
-        status="present"
-    ).count()
-
-    attendance_absent = attendance_records.filter(
-        status="absent"
-    ).count()
-
-    attendance_late = attendance_records.filter(
-        status="late"
-    ).count()
-
-    attendance_excused = attendance_records.filter(
-        status="excused"
-    ).count()
-
+    attendance_present = attendance_records.filter(status="present").count()
+    attendance_absent = attendance_records.filter(status="absent").count()
+    attendance_late = attendance_records.filter(status="late").count()
+    attendance_excused = attendance_records.filter(status="excused").count()
     attendance_total = attendance_records.count()
 
     attendance_percentage = (
-        (
-            (attendance_present + attendance_late)
-            / attendance_total
-        ) * 100
+        ((attendance_present + attendance_late) / attendance_total) * 100
         if attendance_total
         else 0
     )
 
-    # -----------------------------
-    # ANNOUNCEMENTS
-    # -----------------------------
-
-    announcements = (
-        Announcement.objects
-        .filter(published=True)
-        .order_by("-publish_date")[:5]
-    )
-
-
-    # -------------------------------------------------
-    # CONTEXT
-    # -------------------------------------------------
+    # Announcements
+    announcements = Announcement.objects.filter(published=True).order_by(
+        "-publish_date"
+    )[:5]
 
     context = {
         "student": student,
-
         "academic_session": academic_session,
         "current_term": current_term,
-
         "subjects": subjects,
         "subject_count": subject_count,
-
         "invoices": current_invoices,
         "total_billed": total_billed,
         "total_paid": total_paid,
@@ -349,182 +268,11 @@ def student_dashboard(request):
         "announcements": announcements,
     }
 
-    return render(
-        request,
-        "students/dashboard.html",
-        context,
-    )
-
-
-
-
-
-
-def student_detail(request, pk):
-    student = get_object_or_404(
-        Student.objects.select_related(
-            "user",
-            "academic_class",
-            "class_arm",
-            "academic_session",
-        ).prefetch_related(
-            "subjects__class_subject__subject"
-        ),
-        pk=pk,
-    )
-
-    return render(
-        request,
-        "students/detail.html",
-        {
-            "student": student,
-        },
-    )
-
-
-@login_required
-def student_detail(request, pk):
-    student = get_object_or_404(
-        Student.objects.select_related(
-            "user",
-            "academic_class",
-            "class_arm",
-            "academic_session",
-        ).prefetch_related(
-            "subjects__class_subject__subject"
-        ),
-        pk=pk,
-    )
-
-    # ---------------------------------------------
-    # ACTIVE SESSION & TERM
-    # ---------------------------------------------
-
-    academic_session = AcademicSession.objects.filter(
-        is_current=True
-    ).first()
-
-    current_term = None
-
-    if academic_session:
-        current_term = AcademicTerm.objects.filter(
-            academic_session=academic_session,
-            is_current=True,
-        ).first()
-
-    # ---------------------------------------------
-    # CURRENT TERM FINANCIAL STATUS
-    # ---------------------------------------------
-
-    current_invoices = Invoice.objects.none()
-
-    total_billed = Decimal("0")
-    total_paid = Decimal("0")
-    outstanding = Decimal("0")
-
-    if academic_session and current_term:
-
-        current_invoices = (
-            Invoice.objects.filter(
-                student=student,
-                fee_structure__academic_session=academic_session,
-                fee_structure__academic_term=current_term,
-            )
-            .select_related(
-                "fee_structure",
-                "fee_structure__academic_term",
-                "fee_structure__academic_class",
-            )
-            .prefetch_related(
-                "payments",
-            )
-            .order_by(
-                "-issue_date",
-                "-id",
-            )
-        )
-
-        total_billed = sum(
-            invoice.total_amount
-            for invoice in current_invoices
-        )
-
-        total_paid = sum(
-            invoice.amount_paid
-            for invoice in current_invoices
-        )
-
-        outstanding = total_billed - total_paid
-
-    context = {
-        "student": student,
-
-        # Finance
-        "academic_session": academic_session,
-        "current_term": current_term,
-        "current_invoices": current_invoices,
-        "total_billed": total_billed,
-        "total_paid": total_paid,
-        "outstanding": outstanding,
-    }
-
-    return render(
-        request,
-        "students/detail.html",
-        context,
-    )
-def admit_student(request):
-
-    if request.method == "POST":
-
-        form = StudentAdmissionForm(request.POST, request.FILES)
-
-        if form.is_valid():
-
-            StudentAdmissionService.admit(
-                **form.cleaned_data,
-            )
-
-            return redirect("students:student_list")
-
-    else:
-
-        form = StudentAdmissionForm()
-
-    return render(
-        request,
-        "students/admission.html",
-        {
-            "form": form,
-        },
-    )
-
-
-
-def student_list(request):
-
-    students = Student.objects.select_related(
-        "user",
-        "academic_class",
-        "class_arm",
-    )
-
-    return render(
-        request,
-        "students/student_list.html",
-        {
-            "students": students,
-        },
-    )
-
-
-
-# views.py
+    return render(request, "students/dashboard.html", context)
 
 
 @login_required
 def student_profile(request):
-
     student = get_object_or_404(
         Student.objects.select_related(
             "user",
@@ -534,57 +282,29 @@ def student_profile(request):
         ),
         user=request.user,
     )
+    return render(request, "students/profile.html", {"student": student})
 
-    return render(
-        request,
-        "students/profile.html",
-        {
-            "student": student,
-        },
-    )
-
-def get_active_session():
-    """Helper to retrieve the active/current AcademicSession regardless of field name."""
-    if hasattr(AcademicSession, 'is_active'):
-        return AcademicSession.objects.filter(is_active=True).first()
-    return AcademicSession.objects.filter(is_current=True).first()
-
-
-def get_active_term(academic_session):
-    """Helper to retrieve the active/current AcademicTerm for a session."""
-    if hasattr(AcademicTerm, 'is_active'):
-        term = AcademicTerm.objects.filter(academic_session=academic_session, is_active=True).first()
-    else:
-        term = AcademicTerm.objects.filter(academic_session=academic_session, is_current=True).first()
-    return term or AcademicTerm.objects.filter(academic_session=academic_session).order_by("start_date").first()
 
 @login_required
 def student_results(request):
-
     student = get_object_or_404(
-        Student.objects.select_related(
-            "user",
-            "academic_class",
-            "class_arm",
-        ),
+        Student.objects.select_related("user", "academic_class", "class_arm"),
         user=request.user,
     )
 
-    
     if not can_access_results(student):
         messages.warning(
-        request,
-        "Result access is currently restricted. Please contact the school accounts office.",)
+            request,
+            "Result access is currently restricted. Please contact the school accounts office.",
+        )
         return redirect("students:dashboard")
 
     academic_session = get_active_session()
-
     terms = AcademicTerm.objects.filter(
         academic_session=academic_session
     ).order_by("start_date")
 
     selected_term_id = request.GET.get("term")
-
     if selected_term_id:
         selected_term = get_object_or_404(
             AcademicTerm,
@@ -592,9 +312,7 @@ def student_results(request):
             academic_session=academic_session,
         )
     else:
-        selected_term = terms.filter(
-            is_current=True
-        ).first() or terms.first()
+        selected_term = terms.filter(is_current=True).first() or terms.first()
 
     results = Result.objects.filter(
         student_subject__student=student,
@@ -607,22 +325,13 @@ def student_results(request):
     )
 
     subjects = {}
-
-    for result in results:
-
-        subject = result.student_subject.class_subject.subject
-
-        if subject.pk not in subjects:
-            subjects[subject.pk] = {
-                "subject": subject,
-                "total": 0,
-            }
-
-        subjects[subject.pk]["total"] += result.score
+    for res in results:
+        sub = res.student_subject.class_subject.subject
+        if sub.pk not in subjects:
+            subjects[sub.pk] = {"subject": sub, "total": 0}
+        subjects[sub.pk]["total"] += res.score
 
     result_rows = list(subjects.values())
-
-    
 
     context = {
         "student": student,
@@ -632,93 +341,129 @@ def student_results(request):
         "result_rows": result_rows,
     }
 
-    return render(
-        request,
-        "students/results.html",
-        context,
+    return render(request, "students/results.html", context)
+
+
+# -----------------------------------------------------------------------------
+# MANAGEMENT & ADMIN VIEWS (STAFF / ADMIN ONLY)
+# -----------------------------------------------------------------------------
+
+
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN, User.Role.TEACHER])
+def student_list(request):
+    students = Student.objects.select_related(
+        "user", "academic_class", "class_arm"
+    )
+    return render(request, "students/student_list.html", {"students": students})
+
+
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN, User.Role.TEACHER])
+def student_detail(request, pk):
+    student = get_object_or_404(
+        Student.objects.select_related(
+            "user",
+            "academic_class",
+            "class_arm",
+            "academic_session",
+        ).prefetch_related("subjects__class_subject__subject"),
+        pk=pk,
     )
 
+    academic_session = get_active_session()
+    current_term = get_active_term(academic_session)
+
+    current_invoices = Invoice.objects.none()
+    total_billed = Decimal("0")
+    total_paid = Decimal("0")
+    outstanding = Decimal("0")
+
+    if academic_session and current_term:
+        current_invoices = (
+            Invoice.objects.filter(
+                student=student,
+                fee_structure__academic_session=academic_session,
+                fee_structure__academic_term=current_term,
+            )
+            .select_related(
+                "fee_structure",
+                "fee_structure__academic_term",
+                "fee_structure__academic_class",
+            )
+            .prefetch_related("payments")
+            .order_by("-issue_date", "-id")
+        )
+
+        total_billed = sum(inv.total_amount for inv in current_invoices)
+        total_paid = sum(inv.amount_paid for inv in current_invoices)
+        outstanding = total_billed - total_paid
+
+    context = {
+        "student": student,
+        "academic_session": academic_session,
+        "current_term": current_term,
+        "current_invoices": current_invoices,
+        "total_billed": total_billed,
+        "total_paid": total_paid,
+        "outstanding": outstanding,
+    }
+
+    return render(request, "students/detail.html", context)
 
 
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
+def admit_student(request):
+    if request.method == "POST":
+        form = StudentAdmissionForm(request.POST, request.FILES)
+        if form.is_valid():
+            with transaction.atomic():
+                student = StudentAdmissionService.admit(**form.cleaned_data)
+                # Auto-assign class subjects to new student
+                auto_sync_student_subjects(student)
 
-@login_required
+            messages.success(request, f"Student {student.full_name} admitted successfully.")
+            return redirect("students:student_list")
+    else:
+        form = StudentAdmissionForm()
+
+    return render(request, "students/admission.html", {"form": form})
+
+
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def student_update(request, pk):
-
     student = get_object_or_404(
         Student.objects.select_related("user"),
         pk=pk,
     )
 
     if request.method == "POST":
-
         form = StudentUpdateForm(
-            request.POST,
-            request.FILES,
-            instance=student,
+            request.POST, request.FILES, instance=student
         )
-
         if form.is_valid():
-
             form.save()
 
             user = student.user
-
             user.first_name = form.cleaned_data["first_name"]
             user.last_name = form.cleaned_data["last_name"]
             user.email = form.cleaned_data["email"]
-
             user.save()
 
-            messages.success(
-                request,
-                "Student details updated successfully.",
-            )
-
-            return redirect(
-                "students:student_detail",
-                pk=student.pk,
-            )
-
+            messages.success(request, "Student details updated successfully.")
+            return redirect("students:student_detail", pk=student.pk)
     else:
-
-        form = StudentUpdateForm(
-            instance=student
-        )
-
-        form.fields["first_name"].initial = (
-            student.user.first_name
-        )
-
-        form.fields["last_name"].initial = (
-            student.user.last_name
-        )
-
-        form.fields["email"].initial = (
-            student.user.email
-        )
+        form = StudentUpdateForm(instance=student)
+        form.fields["first_name"].initial = student.user.first_name
+        form.fields["last_name"].initial = student.user.last_name
+        form.fields["email"].initial = student.user.email
 
     return render(
         request,
         "students/update.html",
-        {
-            "form": form,
-            "student": student,
-        },
+        {"form": form, "student": student},
     )
 
 
-
-User = get_user_model()
-
-
-
-
-
-
-
-
-
-@login_required
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def bulk_upload_students(request):
     if request.method == "POST":
         form = StudentBulkUploadForm(request.POST, request.FILES)
@@ -728,7 +473,7 @@ def bulk_upload_students(request):
             academic_class = form.cleaned_data["academic_class"]
             class_arm = form.cleaned_data["class_arm"]
 
-            academic_session = AcademicSession.objects.filter(is_current=True).first()
+            academic_session = get_active_session()
             if not academic_session:
                 messages.error(request, "No active academic session has been set.")
                 return redirect("students:bulk_upload")
@@ -736,11 +481,10 @@ def bulk_upload_students(request):
             if class_arm.academic_class_id != academic_class.id:
                 messages.error(
                     request,
-                    "The selected class arm does not belong to the selected academic class."
+                    "The selected class arm does not belong to the selected academic class.",
                 )
                 return redirect("students:bulk_upload")
 
-            # Read CSV / Excel
             try:
                 if uploaded_file.name.lower().endswith(".csv"):
                     df = pd.read_csv(uploaded_file)
@@ -750,7 +494,6 @@ def bulk_upload_students(request):
                 messages.error(request, f"Could not read file: {str(e)}")
                 return redirect("students:bulk_upload")
 
-            # Standardize columns
             df.columns = [str(col).strip().lower() for col in df.columns]
 
             required_columns = {
@@ -763,7 +506,7 @@ def bulk_upload_students(request):
             if missing_columns:
                 messages.error(
                     request,
-                    f"Missing required columns: {', '.join(sorted(missing_columns))}"
+                    f"Missing required columns: {', '.join(sorted(missing_columns))}",
                 )
                 return redirect("students:bulk_upload")
 
@@ -771,7 +514,7 @@ def bulk_upload_students(request):
             errors = []
 
             for index, row in df.iterrows():
-                row_number = index + 2  # Account for header row in Excel/CSV
+                row_number = index + 2
 
                 try:
                     def clean(val):
@@ -783,7 +526,7 @@ def bulk_upload_students(request):
                     last_name = clean(row.get("last_name"))
                     email = clean(row.get("email"))
                     date_of_birth = clean(row.get("date_of_birth"))
-                    gender = clean(row.get("gender")).upper()  # Converts 'Male', 'male', ' MALE ' -> 'MALE'
+                    gender = clean(row.get("gender")).upper()
                     address = clean(row.get("address"))
                     state_of_origin = clean(row.get("state_of_origin"))
                     local_government = clean(row.get("local_government"))
@@ -796,7 +539,6 @@ def bulk_upload_students(request):
                     guardian_address = clean(row.get("guardian_address"))
                     guardian_relationship = clean(row.get("guardian_relationship"))
 
-                    # Field validation checks
                     required_values = {
                         "first_name": first_name,
                         "last_name": last_name,
@@ -827,9 +569,8 @@ def bulk_upload_students(request):
                             f"Invalid gender '{gender}'. Options: {', '.join(valid_genders)}"
                         )
 
-                    # Wrap individual student insertion in atomic block
                     with transaction.atomic():
-                        StudentAdmissionService.admit(
+                        new_student = StudentAdmissionService.admit(
                             email=email,
                             first_name=first_name,
                             last_name=last_name,
@@ -851,19 +592,26 @@ def bulk_upload_students(request):
                             guardian_address=guardian_address,
                             guardian_relationship=guardian_relationship,
                         )
+                        # Auto-sync class subjects for new student
+                        auto_sync_student_subjects(new_student)
+
                     success_count += 1
 
                 except Exception as e:
                     errors.append(f"Row {row_number}: {str(e)}")
 
             if success_count:
-                messages.success(request, f"Successfully imported {success_count} student(s).")
+                messages.success(
+                    request, f"Successfully imported {success_count} student(s)."
+                )
 
             if errors:
                 for error in errors[:10]:
                     messages.warning(request, error)
                 if len(errors) > 10:
-                    messages.warning(request, f"...and {len(errors) - 10} more error(s).")
+                    messages.warning(
+                        request, f"...and {len(errors) - 10} more error(s)."
+                    )
 
             return redirect("students:bulk_upload")
 
@@ -873,32 +621,8 @@ def bulk_upload_students(request):
     return render(request, "students/bulk_upload.html", {"form": form})
 
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-@login_required
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def download_student_template(request):
-
     sample_data = [
         {
             "first_name": "Ayo",
@@ -939,30 +663,17 @@ def download_student_template(request):
     ]
 
     df = pd.DataFrame(sample_data)
-
     buffer = io.BytesIO()
 
-    with pd.ExcelWriter(
-        buffer,
-        engine="openpyxl",
-    ) as writer:
-
-        df.to_excel(
-            writer,
-            index=False,
-            sheet_name="Students",
-        )
+    with pd.ExcelWriter(buffer, engine="openpyxl") as writer:
+        df.to_excel(writer, index=False, sheet_name="Students")
 
     buffer.seek(0)
 
     response = HttpResponse(
         buffer.getvalue(),
-        content_type=(
-            "application/vnd.openxmlformats-officedocument."
-            "spreadsheetml.sheet"
-        ),
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     )
-
     response["Content-Disposition"] = (
         'attachment; filename="student_bulk_upload_template.xlsx"'
     )
