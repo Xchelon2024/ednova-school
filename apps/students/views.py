@@ -428,6 +428,8 @@ def admit_student(request):
     return render(request, "students/admission.html", {"form": form})
 
 
+
+
 @role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def student_update(request, pk):
     student = get_object_or_404(

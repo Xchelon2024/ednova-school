@@ -87,6 +87,8 @@ def logout_view(request):
 
 
 @login_required
+# Strict Admin-only action
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def edit_user_view(request, user_id):
     # Ensure only Admin or Super Admin can edit users
     if request.user.role not in [User.Role.SUPER_ADMIN, User.Role.ADMIN]:
@@ -113,6 +115,8 @@ def edit_user_view(request, user_id):
 
 @login_required
 @require_POST
+# Strict Admin-only action
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def reset_user_default_password_view(request, user_id):
     if request.user.role not in [User.Role.SUPER_ADMIN, User.Role.ADMIN]:
         messages.error(request, "Permission denied.")
