@@ -460,7 +460,7 @@ def student_update(request, pk):
 
     return render(
         request,
-        "students/update.html",
+        "students/update_2.html",
         {"form": form, "student": student},
     )
 
