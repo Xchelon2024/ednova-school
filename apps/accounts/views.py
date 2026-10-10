@@ -2,7 +2,7 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render, get_object_or_404
-
+from apps.accounts.decorators import role_required
 from apps.accounts.models import User
 from apps.academics.models import AcademicSession
 from django.views.decorators.http import require_POST

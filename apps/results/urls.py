@@ -18,19 +18,9 @@ urlpatterns = [
         name="teacher_result_entry",
     ),
 
-    # Admin publish/unpublish
-    path(
-        "sheet/<int:result_sheet_id>/toggle-publish/",
-        views.toggle_result_publish,
-        name="toggle_result_publish",
-    ),
+  
 
-    path(
-        "sheet/bulk-publish/",
-        views.bulk_result_publish,
-        name="bulk_result_publish",
-    ),
-
+   
     # Create/open result sheet
     path(
         "sheet/create/<int:assignment_id>/",
