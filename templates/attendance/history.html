@@ -16,37 +16,6 @@
                 <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
             </a>
     </div>
-
-    <!-- Filter Card -->
-    <div class="card shadow-sm mb-4">
-        <div class="card-body">
-            <form method="get" class="row g-3 align-items-end">
-                <div class="col-md-4">
-                    <label for="class_arm" class="form-label fw-semibold">Class Arm</label>
-                    <select name="class_arm" id="class_arm" class="form-select">
-                        <option value="">All Classes</option>
-                        {% for arm in class_arms %}
-                        <option value="{{ arm.id }}" {% if selected_class_arm_id|add:"0" == arm.id %}selected{% endif %}>
-                            {{ arm.academic_class.name }} ({{ arm.name }})
-                        </option>
-                        {% endfor %}
-                    </select>
-                </div>
-                <div class="col-md-4">
-                    <label for="date" class="form-label fw-semibold">Filter Date</label>
-                    <input type="text" id="filter_date" name="date" class="form-control bg-white" 
-                           value="{{ selected_date }}" placeholder="Select specific date">
-                </div>
-                <div class="col-md-4 d-flex gap-2">
-                    <button type="submit" class="btn btn-primary flex-grow-1">Apply Filter</button>
-                    <a href="{% url 'attendance:history' %}" class="btn btn-outline-secondary">Reset</a>
-                </div>
-            </form>
-        </div>
-    </div>
-
-
-
     <!-- Class Aggregate Statistics -->
 <h5 class="mb-3 fw-bold fs-6 text-uppercase text-secondary">Class Performance Overview</h5>
 <div class="row g-3 mb-4">
@@ -96,6 +65,37 @@
     </div>
     {% endfor %}
 </div>
+
+    <!-- Filter Card -->
+    <div class="card shadow-sm mb-4">
+        <div class="card-body">
+            <form method="get" class="row g-3 align-items-end">
+                <div class="col-md-4">
+                    <label for="class_arm" class="form-label fw-semibold">Class Arm</label>
+                    <select name="class_arm" id="class_arm" class="form-select">
+                        <option value="">All Classes</option>
+                        {% for arm in class_arms %}
+                        <option value="{{ arm.id }}" {% if selected_class_arm_id|add:"0" == arm.id %}selected{% endif %}>
+                            {{ arm.academic_class.name }} ({{ arm.name }})
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="col-md-4">
+                    <label for="date" class="form-label fw-semibold">Filter Date</label>
+                    <input type="text" id="filter_date" name="date" class="form-control bg-white" 
+                           value="{{ selected_date }}" placeholder="Select specific date">
+                </div>
+                <div class="col-md-4 d-flex gap-2">
+                    <button type="submit" class="btn btn-primary flex-grow-1">Apply Filter</button>
+                    <a href="{% url 'attendance:history' %}" class="btn btn-outline-secondary">Reset</a>
+                </div>
+            </form>
+        </div>
+    </div>
+
+
+
 
 
 
