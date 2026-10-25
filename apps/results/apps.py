@@ -2,4 +2,5 @@ from django.apps import AppConfig
 
 
 class ResultsConfig(AppConfig):
-    name = 'apps.results'
+	default_auto_field = 'django.db.models.BigAutoField'
+	name = 'apps.results'
