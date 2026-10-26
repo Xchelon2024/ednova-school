@@ -190,9 +190,11 @@ def attendance_register(request, class_arm_id):
         record = attendance_map.get(student.pk)
         rows.append({
             "student": student,
-            "status": record.status if record else "present",
+            "status": record.status if record else "absent",  # <--- CHANGED FROM 'present' TO 'absent'
             "remark": record.remark if record else "",
         })
+
+   
 
     context = {
         "teacher": teacher,

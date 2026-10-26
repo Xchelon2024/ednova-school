@@ -1,88 +1,66 @@
-{% extends "base.html" %} {% block extra_css %}
+{% extends "base.html" %} 
+
+{% block extra_css %}
 <!-- Flatpickr CSS -->
-<link
-  rel="stylesheet"
-  href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"
-/>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"/>
 <style>
   .attendance-radio input[type="radio"]:checked + label.btn-outline-success {
-    background-color: #198754;
-    color: #fff;
+    background-color: #198754 !important;
+    color: #fff !important;
   }
   .attendance-radio input[type="radio"]:checked + label.btn-outline-danger {
-    background-color: #dc3545;
-    color: #fff;
+    background-color: #dc3545 !important;
+    color: #fff !important;
   }
   .attendance-radio input[type="radio"]:checked + label.btn-outline-warning {
-    background-color: #ffc107;
-    color: #000;
+    background-color: #ffc107 !important;
+    color: #000 !important;
   }
   .attendance-radio input[type="radio"]:checked + label.btn-outline-info {
-    background-color: #0dcaf0;
-    color: #000;
+    background-color: #0dcaf0 !important;
+    color: #000 !important;
   }
 </style>
-{% endblock %} {% block content %}
+{% endblock %} 
+
+{% block content %}
 <div class="container-fluid py-4">
   <!-- Header Card -->
   <div class="card shadow-sm mb-4">
-    <div
-      class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3"
-    >
+    <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
       <div>
         <h3 class="h4 mb-1">
-          {{ class_arm.academic_class.name }} ({{ class_arm.name }}) -
-          Attendance Register
+          {{ class_arm.academic_class.name }} ({{ class_arm.name }}) - Attendance Register
         </h3>
-         <span class="badge bg-primary fs-6 me-2"
-            >{{ academic_session.name }}</span
-          >
-          <span class="badge bg-info fs-6"
-            >{{ selected_term.get_name_display }}</span
-          >
-          <small class="text-muted ms-2">
-            ({{ selected_term.start_date|date:"M d, Y" }} – {{ selected_term.end_date|date:"M d, Y" }})
-          </small>
+        <span class="badge bg-primary fs-6 me-2">{{ academic_session.name }}</span>
+        <span class="badge bg-info fs-6">{{ selected_term.get_name_display }}</span>
+        <small class="text-muted ms-2">
+          ({{ selected_term.start_date|date:"M d, Y" }} – {{ selected_term.end_date|date:"M d, Y" }})
+        </small>
       </div>
 
-      <!-- Active Session & Term Info Badge -->
-      <div class="d-flex align-items-center justify-content-between mb-3">
-        <div>
-         
-        </div>
-
-        <!-- Datepicker Input -->
-        <div>
-          <span class="badge bg-primary fs-6 me-2"
-            >Select Date</span
-          >
-
-
-          <input
-            type="text"
-            id="attendance_date"
-            name="date"
-            class="form-control"
-            value="{{ attendance_date|date:'Y-m-d' }}"
-            readonly
-          />
-        </div>
+      <!-- Datepicker Input -->
+      <div>
+        <span class="badge bg-primary fs-6 me-2">Select Date</span>
+        <input
+          type="text"
+          id="attendance_date"
+          name="date"
+          class="form-control"
+          value="{{ attendance_date|date:'Y-m-d' }}"
+          readonly
+        />
       </div>
     </div>
   </div>
+
   <div class="mb-3">
     {% if is_admin %}
-    <a
-      href="{% url 'attendance:history' %}"
-      class="btn btn-outline-secondary btn-sm"
-    >
+    <a href="{% url 'attendance:history' %}" class="btn btn-outline-secondary btn-sm">
       <i class="fas fa-arrow-left me-1"></i> Back to Attendance History
     </a>
     {% else %}
-    <a
-      href="{% url 'staff:teacher_dashboard' %}"
-      class="btn btn-outline-secondary btn-sm"
-    >
+    <a href="{% url 'staff:teacher_dashboard' %}" class="btn btn-outline-secondary btn-sm">
       <i class="fas fa-arrow-left me-1"></i> Back to Dashboard
     </a>
     {% endif %}
@@ -92,9 +70,8 @@
   <div class="alert alert-warning d-flex align-items-center" role="alert">
     <i class="bi bi-exclamation-triangle-fill me-2 fs-5"></i>
     <div>
-      <strong>Non-School Day:</strong> Attendance cannot be submitted for
-      weekends or scheduled holidays. {% if calendar_event %} (Reason:
-      <em>{{ calendar_event.name }}</em>) {% endif %}
+      <strong>Non-School Day:</strong> Attendance cannot be submitted for weekends or scheduled holidays. 
+      {% if calendar_event %} (Reason: <em>{{ calendar_event.name }}</em>) {% endif %}
     </div>
   </div>
   {% endif %}
@@ -103,24 +80,14 @@
   <form method="post" id="attendance-form">
     {% csrf_token %}
     <div class="card shadow-sm">
-      <div
-        class="card-header bg-light d-flex justify-content-between align-items-center py-3"
-      >
+      <div class="card-header bg-light d-flex justify-content-between align-items-center py-3">
         <h5 class="card-title mb-0 fs-6 fw-bold">Student Roster</h5>
         {% if is_school_day %}
         <div class="btn-group btn-group-sm" role="group">
-          <button
-            type="button"
-            class="btn btn-outline-success"
-            onclick="markAll('present')"
-          >
+          <button type="button" class="btn btn-outline-success" onclick="markAll('present')">
             Mark All Present
           </button>
-          <button
-            type="button"
-            class="btn btn-outline-danger"
-            onclick="markAll('absent')"
-          >
+          <button type="button" class="btn btn-outline-danger" onclick="markAll('absent')">
             Mark All Absent
           </button>
         </div>
@@ -147,117 +114,54 @@
                 {{ row.student.user.get_full_name|default:row.student.registration_number }}
               </td>
               <td>
-                <div
-                  class="btn-group btn-group-sm attendance-radio w-100"
-                  role="group"
-                >
+                <div class="btn-group btn-group-sm attendance-radio w-100" role="group">
+                  <!-- Present Option -->
                   <input
                     type="radio"
                     class="btn-check radio-present"
                     name="status_{{ row.student.pk }}"
                     id="present_{{ row.student.pk }}"
                     value="present"
-                    {%
-                    if
-                    row.status=""
-                    ="present"
-                    %}checked{%
-                    endif
-                    %}
-                    {%
-                    if
-                    not
-                    is_school_day
-                    %}disabled{%
-                    endif
-                    %}
+                    {% if row.status == "present" %}checked{% endif %}
+                    {% if not is_school_day %}disabled{% endif %}
                   />
-                  <label
-                    class="btn btn-outline-success"
-                    for="present_{{ row.student.pk }}"
-                    >Present</label
-                  >
+                  <label class="btn btn-outline-success" for="present_{{ row.student.pk }}">Present</label>
 
+                  <!-- Absent Option -->
                   <input
                     type="radio"
                     class="btn-check radio-absent"
                     name="status_{{ row.student.pk }}"
                     id="absent_{{ row.student.pk }}"
                     value="absent"
-                    {%
-                    if
-                    row.status=""
-                    ="absent"
-                    %}checked{%
-                    endif
-                    %}
-                    {%
-                    if
-                    not
-                    is_school_day
-                    %}disabled{%
-                    endif
-                    %}
+                    {% if row.status == "absent" %}checked{% endif %}
+                    {% if not is_school_day %}disabled{% endif %}
                   />
-                  <label
-                    class="btn btn-outline-danger"
-                    for="absent_{{ row.student.pk }}"
-                    >Absent</label
-                  >
+                  <label class="btn btn-outline-danger" for="absent_{{ row.student.pk }}">Absent</label>
 
+                  <!-- Late Option -->
                   <input
                     type="radio"
                     class="btn-check radio-late"
                     name="status_{{ row.student.pk }}"
                     id="late_{{ row.student.pk }}"
                     value="late"
-                    {%
-                    if
-                    row.status=""
-                    ="late"
-                    %}checked{%
-                    endif
-                    %}
-                    {%
-                    if
-                    not
-                    is_school_day
-                    %}disabled{%
-                    endif
-                    %}
+                    {% if row.status == "late" %}checked{% endif %}
+                    {% if not is_school_day %}disabled{% endif %}
                   />
-                  <label
-                    class="btn btn-outline-warning"
-                    for="late_{{ row.student.pk }}"
-                    >Late</label
-                  >
+                  <label class="btn btn-outline-warning" for="late_{{ row.student.pk }}">Late</label>
 
+                  <!-- Excused Option -->
                   <input
                     type="radio"
                     class="btn-check radio-excused"
                     name="status_{{ row.student.pk }}"
                     id="excused_{{ row.student.pk }}"
                     value="excused"
-                    {%
-                    if
-                    row.status=""
-                    ="excused"
-                    %}checked{%
-                    endif
-                    %}
-                    {%
-                    if
-                    not
-                    is_school_day
-                    %}disabled{%
-                    endif
-                    %}
+                    {% if row.status == "excused" %}checked{% endif %}
+                    {% if not is_school_day %}disabled{% endif %}
                   />
-                  <label
-                    class="btn btn-outline-info"
-                    for="excused_{{ row.student.pk }}"
-                    >Excused</label
-                  >
+                  <label class="btn btn-outline-info" for="excused_{{ row.student.pk }}">Excused</label>
                 </div>
               </td>
               <td>
@@ -267,13 +171,7 @@
                   name="remark_{{ row.student.pk }}"
                   value="{{ row.remark }}"
                   placeholder="Optional note..."
-                  {%
-                  if
-                  not
-                  is_school_day
-                  %}readonly{%
-                  endif
-                  %}
+                  {% if not is_school_day %}readonly{% endif %}
                 />
               </td>
             </tr>
@@ -298,54 +196,57 @@
     </div>
   </form>
 </div>
-{% endblock %} {% block extra_js %}
+{% endblock %} 
+
+
+{% block extra_js %}
+<!-- Flatpickr JS -->
+ 
+<!-- Include Flatpickr CSS in extra_css or head -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+
 <!-- Flatpickr JS -->
 <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 
-<!-- Include Flatpickr CSS in extra_css or head -->
-<link
-  rel="stylesheet"
-  href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css"
-/>
+
 
 <script>
   document.addEventListener("DOMContentLoaded", function () {
     const dateInput = document.getElementById("attendance_date");
     if (!dateInput) return;
 
-    // Safely parse disabled dates with a fallback empty array
+    // Safely parse disabled dates
     let disabledDates = [];
     try {
-      disabledDates = JSON.parse("{{ disabled_dates_json|escapejs }}") || [];
+      disabledDates = JSON.parse("{{ disabled_dates_json|safe }}") || [];
     } catch (e) {
       console.error("Error parsing disabled_dates_json:", e);
     }
 
+    const minTermDate = "{{ term_start_str }}";
+    const maxTermDate = "{{ term_end_str }}";
+
     flatpickr(dateInput, {
       dateFormat: "Y-m-d",
+      defaultDate: "{{ attendance_date|date:'Y-m-d' }}",
+      minDate: minTermDate,
+      maxDate: maxTermDate,
       allowInput: true,
       clickOpens: true,
       disable: [
+        // Disable non-school days / holidays
         function (date) {
-          // Disable Weekends: Sunday (0) & Saturday (6)
-          const isWeekend = date.getDay() === 0 || date.getDay() === 6;
-
-          // Disable Non-School Days passed from Django
-          const formattedDate =
-            date.getFullYear() +
-            "-" +
-            String(date.getMonth() + 1).padStart(2, "0") +
-            "-" +
-            String(date.getDate()).padStart(2, "0");
-
-          const isCalendarDisabled = disabledDates.includes(formattedDate);
-
-          return isWeekend || isCalendarDisabled;
+          const formattedDate = flatpickr.formatDate(date, "Y-m-d");
+          return disabledDates.includes(formattedDate);
+        },
+        // Disable Weekends (Sunday = 0, Saturday = 6)
+        function (date) {
+          return date.getDay() === 0 || date.getDay() === 6;
         },
       ],
       onChange: function (selectedDates, dateStr) {
         if (dateStr) {
-          dateInput.form.submit();
+          window.location.href = `?date=${dateStr}`;
         }
       },
     });
@@ -356,35 +257,5 @@
       radio.checked = true;
     });
   }
-</script>
-<script>
-  document.addEventListener("DOMContentLoaded", function () {
-    const disabledHolidays = JSON.parse("{{ disabled_dates_json|safe }}");
-    const minTermDate = "{{ term_start_str }}";
-    const maxTermDate = "{{ term_end_str }}";
-
-    flatpickr("#attendance_date", {
-      dateFormat: "Y-m-d",
-      defaultDate: "{{ attendance_date|date:'Y-m-d' }}",
-      minDate: minTermDate,
-      maxDate: maxTermDate,
-      disable: [
-        // Disable calendar holidays
-        function (date) {
-          const formattedDate = flatpickr.formatDate(date, "Y-m-d");
-          return disabledHolidays.includes(formattedDate);
-        },
-        // Disable weekends (Saturday = 6, Sunday = 0)
-        function (date) {
-          return date.getDay() === 0 || date.getDay() === 6;
-        },
-      ],
-      onChange: function (selectedDates, dateStr, instance) {
-        if (dateStr) {
-          window.location.href = `?date=${dateStr}`;
-        }
-      },
-    });
-  });
 </script>
 {% endblock %}

@@ -134,13 +134,18 @@ def assign_subjects(request, pk):
         subject_ids = request.POST.getlist("subjects")
 
         with transaction.atomic():
-            # Remove these subjects from any other teacher
-            TeacherSubject.objects.filter(
-                academic_class=academic_class,
-                class_arm=class_arm,
-                subject_id__in=subject_ids,
-            ).exclude(teacher=teacher).delete()
+            # 1. If this teacher is already assigned to ANY other class, deactivate or remove that old assignment first
+            ClassTeacher.objects.filter(teacher=teacher).update(active=False)
 
+            # 2. Deactivate any existing active teacher for this target class arm
+            ClassTeacher.objects.filter(class_arm=class_arm, active=True).update(active=False)
+
+            # 3. Now safely create or update the assignment using the teacher as the unique identifier
+            ClassTeacher.objects.update_or_create(
+                teacher=teacher,
+                defaults={"class_arm": class_arm, "active": True},
+            )
+       
             # Remove this teacher's previous assignments for this arm
             TeacherSubject.objects.filter(
                 teacher=teacher, class_arm=class_arm
