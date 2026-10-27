@@ -44,6 +44,12 @@ class StaffAdmissionService:
 
         return staff
     
+
+
+
+
+
+
 class TeacherAssignmentService:
 
     @staticmethod
@@ -56,6 +62,14 @@ class TeacherAssignmentService:
     @staticmethod
     @transaction.atomic
     def assign_class_teacher(**data):
-        return ClassTeacher.objects.create(
-            **data
+        # Pop the teacher out so it acts as the unique identifier lookup
+        teacher = data.pop("teacher")
+        
+        # update_or_create looks up the row by 'teacher' only.
+        # If found, it updates it with the rest of the 'data' (like class_arm).
+        # If not found, it creates a new row with teacher + data.
+        class_teacher, created = ClassTeacher.objects.update_or_create(
+            teacher=teacher,
+            defaults=data
         )
+        return class_teacher
