@@ -1,3 +1,4 @@
+
 from django.db import transaction
 
 from apps.accounts.models import User
@@ -12,8 +13,10 @@ class StudentAdmissionService:
     @staticmethod
     @transaction.atomic
     def admit(**data):
-
         registration_number = generate_registration_number()
+
+        # Extract optional password from form data if provided (defaults to None if blank)
+        custom_password = data.pop("password", None)
 
         user = User.objects.create_user(
             username=registration_number,
@@ -21,7 +24,7 @@ class StudentAdmissionService:
             first_name=data["first_name"],
             last_name=data["last_name"],
             role=User.Role.STUDENT,
-            password="123456",
+            password=custom_password if custom_password else None,  # Falls back to default if empty
         )
 
         student = Student.objects.create(
@@ -55,7 +58,6 @@ class StudentAdmissionService:
 
     @staticmethod
     def assign_subjects(student):
-
         class_subjects = ClassSubject.objects.filter(
             academic_class=student.academic_class, active=True
         )
@@ -72,5 +74,3 @@ class StudentAdmissionService:
             student_subjects,
             ignore_conflicts=True,
         )
-
-    

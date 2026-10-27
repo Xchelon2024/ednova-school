@@ -26,7 +26,7 @@
 
     <div class="card-body">
       <form method="post" enctype="multipart/form-data">
-        {% csrf_token %>
+        {% csrf_token %}
 
         <div class="row">
           <!-- NAMES & EMAIL MOVED TO THE TOP -->
@@ -54,6 +54,20 @@
             {% endif %}
           </div>
 
+          <div class="col-md-6 mb-3">
+  <label class="form-label">{{ form.password.label }}</label>
+  <div class="input-group">
+    {{ form.password }}
+    <button class="btn btn-outline-secondary" type="button" id="togglePasswordBtn">
+      <i class="fas fa-eye" id="togglePasswordIcon"></i>
+    </button>
+  </div>
+  <small class="text-muted">{{ form.password.help_text }}</small>
+  {% if form.password.errors %}
+  <div class="text-danger small">{{ form.password.errors }}</div>
+  {% endif %}
+</div>
+
           <!-- RENDER ALL OTHER FORM FIELDS DYNAMICALLY -->
           {% for field in form %}
             {% if field.name not in "first_name,last_name,email" %}
@@ -74,4 +88,29 @@
   </div>
 </div>
 
+<script>
+  document.addEventListener("DOMContentLoaded", function () {
+    const passwordInput = document.getElementById("id_password"); // Django's default id for password field
+    const toggleBtn = document.getElementById("togglePasswordBtn");
+    const toggleIcon = document.getElementById("togglePasswordIcon");
+
+    if (passwordInput && toggleBtn) {
+      toggleBtn.addEventListener("click", function () {
+        // Toggle the type attribute
+        const type = passwordInput.getAttribute("type") === "password" ? "text" : "password";
+        passwordInput.setAttribute("type", type);
+        
+        // Toggle the eye icon class
+        toggleIcon.classList.toggle("fa-eye");
+        toggleIcon.classList.toggle("fa-eye-slash");
+      });
+    }
+  });
+</script>
+
+
 {% endblock %}
+
+
+
+

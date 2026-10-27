@@ -1,21 +1,27 @@
-from django import forms
 
+from django import forms
+from apps.accounts.models import User
 from .models import Student
 from apps.academics.models import AcademicClass, ClassArm
 
-
-
 class StudentAdmissionForm(forms.ModelForm):
-
-    first_name = forms.CharField(max_length=150)
-
-    last_name = forms.CharField(max_length=150)
-
-    email = forms.EmailField()
+    first_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={"class": "form-control"}))
+    last_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={"class": "form-control"}))
+    
+      # Ensure no initial="admin" or placeholder="admin" is here
+    email = forms.EmailField(
+        widget=forms.EmailInput(attrs={"class": "form-control", "autocomplete": "off"})
+    )
+    
+    # NEW: Optional password field for admin entry during admission
+    password = forms.CharField(
+        widget=forms.PasswordInput(attrs={"class": "form-control"}),
+        required=False,
+        help_text="Leave blank to use default password (Student@123)."
+    )
 
     class Meta:
         model = Student
-
         exclude = (
             "user",
             "registration_number",
@@ -24,44 +30,26 @@ class StudentAdmissionForm(forms.ModelForm):
             "created_at",
             "updated_at",
         )
-
         widgets = {
-            "admission_date": forms.DateInput(
-                attrs={"type": "date"},
-                format="%Y-%m-%d",
-            ),
-            "date_of_birth": forms.DateInput(
-                attrs={"type": "date"},
-                format="%Y-%m-%d",
-            ),
+            "admission_date": forms.DateInput(attrs={"type": "date", "class": "form-control"}, format="%Y-%m-%d"),
+            "date_of_birth": forms.DateInput(attrs={"type": "date", "class": "form-control"}, format="%Y-%m-%d"),
         }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-
+        # Ensure guardian_email doesn't inherit accidental values
+        if 'guardian_email' in self.fields:
+            self.fields['guardian_email'].initial = ''    
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
         for name, field in self.fields.items():
-
-            css = "form-control"
-
-            if isinstance(field.widget, forms.Select):
-                css = "form-select"
-
-            elif isinstance(field.widget, forms.CheckboxInput):
-                css = "form-check-input"
-
-            elif isinstance(field.widget, forms.ClearableFileInput):
+            if name not in ['password']:  # widgets already styled
                 css = "form-control"
-
-            elif isinstance(field.widget, forms.DateInput):
-                css = "form-control"
-
-            elif isinstance(field.widget, forms.Textarea):
-                css = "form-control"
-
-            field.widget.attrs.update({
-                "class": css,
-            })
-
+                if isinstance(field.widget, forms.Select):
+                    css = "form-select"
+                elif isinstance(field.widget, forms.CheckboxInput):
+                    css = "form-check-input"
+                field.widget.attrs.setdefault("class", css)
 
 class StudentUpdateForm(forms.ModelForm):
 
@@ -144,3 +132,4 @@ class StudentBulkUploadForm(forms.Form):
             "Other student and guardian details are optional."
         ),
     )
+

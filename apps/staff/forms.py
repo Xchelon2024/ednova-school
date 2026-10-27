@@ -1,6 +1,4 @@
 from django import forms
-#from apps.academics.models import ClassSubject
-
 from apps.accounts.models import User
 from .models import Staff
 from .models import (
@@ -9,13 +7,20 @@ from .models import (
 )
 
 class StaffAdmissionForm(forms.ModelForm):
-
-    first_name = forms.CharField(max_length=150)
-    last_name = forms.CharField(max_length=150)
-    email = forms.EmailField()
+    first_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={"class": "form-control"}))
+    last_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={"class": "form-control"}))
+    email = forms.EmailField(widget=forms.EmailInput(attrs={"class": "form-control", "autocomplete": "off"}))
 
     role = forms.ChoiceField(
         choices=User.Role.choices,
+        widget=forms.Select(attrs={"class": "form-select"})
+    )
+
+    # NEW: Optional password field for admin entry during staff admission
+    password = forms.CharField(
+        widget=forms.PasswordInput(attrs={"class": "form-control", "id": "id_password"}),
+        required=False,
+        help_text="Leave blank to use the default secure password."
     )
 
     class Meta:
@@ -31,32 +36,32 @@ class StaffAdmissionForm(forms.ModelForm):
 
         widgets = {
             "employment_date": forms.DateInput(
-                attrs={"type": "date"},
+                attrs={"type": "date", "class": "form-control"},
                 format="%Y-%m-%d",
             ),
         }
 
-    # <-- NOTICE: This is OUTSIDE Meta
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
-        for field in self.fields.values():
-
+        for name, field in self.fields.items():
+            if name == 'password':
+                continue
+            
+            css = "form-control"
             if isinstance(field.widget, forms.Select):
-                field.widget.attrs["class"] = "form-select"
-
+                css = "form-select"
             elif isinstance(field.widget, forms.CheckboxInput):
-                field.widget.attrs["class"] = "form-check-input"
-
-            else:
-                field.widget.attrs["class"] = "form-control"
+                css = "form-check-input"
+            
+            field.widget.attrs["class"] = css
 
 
 
 class StaffUpdateForm(forms.ModelForm):
-    first_name = forms.CharField(max_length=150)
-    last_name = forms.CharField(max_length=150)
-    email = forms.EmailField()
+    first_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={"class": "form-control"}))
+    last_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={"class": "form-control"}))
+    email = forms.EmailField(widget=forms.EmailInput(attrs={"class": "form-control", "autocomplete": "off"}))
 
     class Meta:
         model = Staff
@@ -70,7 +75,7 @@ class StaffUpdateForm(forms.ModelForm):
 
         widgets = {
             "employment_date": forms.DateInput(
-                attrs={"type": "date"},
+                attrs={"type": "date", "class": "form-control"},
                 format="%Y-%m-%d",
             ),
 
