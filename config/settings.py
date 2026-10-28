@@ -16,6 +16,8 @@ import os
 
 
 
+
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -56,6 +58,8 @@ INSTALLED_APPS = [
     "apps.announcements",
     "apps.attendance",
     'apps.promotions',
+    'cloudinary_storage',
+    'cloudinary',
 
     
     
@@ -178,16 +182,18 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 AUTH_USER_MODEL = "accounts.User"
 
-if not DEBUG:
-    STORAGES = {
-        "default": {
-            "BACKEND": "django.core.files.storage.FileSystemStorage",
-        },
-        "staticfiles": {
-            "BACKEND": "config.settings.LenientManifestStaticFilesStorage",
-        },
-    }
 
+
+
+# If using Django 4.2+ STORAGES dictionary:
+STORAGES = {
+    "default": {
+        "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
+}
 
 
 # Cloudinary configuration for production media storage
@@ -197,4 +203,3 @@ CLOUDINARY_STORAGE = {
     'API_SECRET': os.environ.get('G95oQj-q6OUFhtF3mh8kfdVl1hc'),
 }
 
-DEFAULT_FILE_STORAGE = 'cloudinary_storage.storage.MediaCloudinaryStorage'
