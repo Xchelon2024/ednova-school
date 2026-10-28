@@ -190,4 +190,11 @@ if not DEBUG:
 
 
 
+# Cloudinary configuration for production media storage
+CLOUDINARY_STORAGE = {
+    'CLOUD_NAME': os.environ.get('izjonvhi'),
+    'API_KEY': os.environ.get('892958668268968'),
+    'API_SECRET': os.environ.get('G95oQj-q6OUFhtF3mh8kfdVl1hc'),
+}
 
+DEFAULT_FILE_STORAGE = 'cloudinary_storage.storage.MediaCloudinaryStorage'
