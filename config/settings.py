@@ -13,7 +13,7 @@ https://docs.djangoproject.com/en/6.0/ref/settings/
 from pathlib import Path
 import dj_database_url
 import os
-
+from django.core.exceptions import ImproperlyConfigured
 
 
 
@@ -27,8 +27,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
 
-SECRET_KEY = os.environ.get('SECRET_KEY', 'django-insecure-ocn#l1l=^iugmfr3dp=j&9hc0h$w!^5gay1)(294#heb-6jo0i')
 DEBUG = 'RENDER' not in os.environ
+
+SECRET_KEY = os.environ.get('SECRET_KEY')
+if not SECRET_KEY:
+    if DEBUG:
+        SECRET_KEY = 'dev-only-key-not-for-production'
+    else:
+        raise ImproperlyConfigured('SECRET_KEY is not set')
+
+
+
 
 
 ALLOWED_HOSTS = []
@@ -67,19 +76,16 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    'whitenoise.middleware.WhiteNoiseMiddleware',  # WhiteNoise should be right under Security
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'django.middleware.security.SecurityMiddleware',
-    'django.middleware.security.SecurityMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',
-
-    
-    # ... rest of your middleware
 ]
+
+
 
 ROOT_URLCONF = 'config.urls'
 
@@ -183,23 +189,37 @@ MEDIA_ROOT = BASE_DIR / "media"
 AUTH_USER_MODEL = "accounts.User"
 
 
+def _env(name):
+    return os.environ.get(name, "").strip()
 
-
-# If using Django 4.2+ STORAGES dictionary:
-STORAGES = {
-    "default": {
-        "BACKEND": "cloudinary_storage.storage.MediaCloudinaryStorage",
-    },
-    "staticfiles": {
-        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
-    },
-}
-
-
-# Cloudinary configuration for production media storage
 CLOUDINARY_STORAGE = {
-    'CLOUD_NAME': os.environ.get('izjonvhi'),
-    'API_KEY': os.environ.get('892958668268968'),
-    'API_SECRET': os.environ.get('G95oQj-q6OUFhtF3mh8kfdVl1hc'),
+    "CLOUD_NAME": _env("izjonvhi"),
+    "API_KEY": _env("892958668268968"),
+    "API_SECRET": _env("G95oQj-q6OUFhtF3mh8kfdVl1hc"),
 }
 
+if all(CLOUDINARY_STORAGE.values()):
+    MEDIA_BACKEND = "cloudinary_storage.storage.MediaCloudinaryStorage"
+elif DEBUG:
+    MEDIA_BACKEND = "django.core.files.storage.FileSystemStorage"
+else:
+    raise ImproperlyConfigured(
+        "Cloudinary credentials missing or blank: set CLOUDINARY_CLOUD_NAME, "
+        "CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET."
+    )
+
+STORAGES = {
+    "default": {"BACKEND": MEDIA_BACKEND},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+
+
+
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+    },
+}
