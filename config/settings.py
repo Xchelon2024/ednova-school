@@ -15,9 +15,6 @@ import dj_database_url
 import os
 from django.core.exceptions import ImproperlyConfigured
 
-
-
-
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -37,14 +34,10 @@ if not SECRET_KEY:
         raise ImproperlyConfigured('SECRET_KEY is not set')
 
 
-
-
-
 ALLOWED_HOSTS = []
 RENDER_EXTERNAL_HOSTNAME = os.environ.get('RENDER_EXTERNAL_HOSTNAME')
 if RENDER_EXTERNAL_HOSTNAME:
     ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
-
 
 
 # Application definition
@@ -67,11 +60,6 @@ INSTALLED_APPS = [
     "apps.announcements",
     "apps.attendance",
     'apps.promotions',
-    'cloudinary_storage',
-    'cloudinary',
-
-    
-    
 ]
 
 MIDDLEWARE = [
@@ -84,7 +72,6 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
-
 
 
 ROOT_URLCONF = 'config.urls'
@@ -109,22 +96,6 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 
 
-# Database
-# https://docs.djangoproject.com/en/6.0/ref/settings/#databases
-
-
-
-
-
-
-# Database
-# https://docs.djangoproject.com/en/6.0/ref/settings/#databases
-# Database Configuration
-
-
-
-
-
 # Database Configuration (Auto-switches between Postgres on Render and SQLite locally)
 DATABASES = {
     'default': dj_database_url.config(
@@ -133,6 +104,7 @@ DATABASES = {
         conn_health_checks=True,
     )
 }
+
 # Password validation
 # https://docs.djangoproject.com/en/6.0/ref/settings/#auth-password-validators
 
@@ -170,7 +142,6 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/6.0/howto/static-files/
 
-
 from whitenoise.storage import CompressedStaticFilesStorage
 
 class LenientManifestStaticFilesStorage(CompressedStaticFilesStorage):
@@ -188,32 +159,15 @@ MEDIA_ROOT = BASE_DIR / "media"
 
 AUTH_USER_MODEL = "accounts.User"
 
-
-def _env(name):
-    return os.environ.get(name, "").strip()
-
-CLOUDINARY_STORAGE = {
-    "CLOUD_NAME": _env("izjonvhi"),
-    "API_KEY": _env("892958668268968"),
-    "API_SECRET": _env("G95oQj-q6OUFhtF3mh8kfdVl1hc"),
-}
-
-if all(CLOUDINARY_STORAGE.values()):
-    MEDIA_BACKEND = "cloudinary_storage.storage.MediaCloudinaryStorage"
-elif DEBUG:
-    MEDIA_BACKEND = "django.core.files.storage.FileSystemStorage"
-else:
-    raise ImproperlyConfigured(
-        "Cloudinary credentials missing or blank: set CLOUDINARY_CLOUD_NAME, "
-        "CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET."
-    )
-
+# Cleaned Storage Configuration (Standard local filesystem storage)
 STORAGES = {
-    "default": {"BACKEND": MEDIA_BACKEND},
-    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    "default": {
+        "BACKEND": "django.core.files.storage.FileSystemStorage",
+    },
+    "staticfiles": {
+        "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
+    },
 }
-
-
 
 LOGGING = {
     "version": 1,
