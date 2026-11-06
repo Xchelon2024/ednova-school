@@ -55,13 +55,11 @@ class StaffAdmissionForm(forms.ModelForm):
                 css = "form-check-input"
             
             field.widget.attrs["class"] = css
-
 class StaffUpdateForm(forms.ModelForm):
     first_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={"class": "form-control"}))
     last_name = forms.CharField(max_length=150, widget=forms.TextInput(attrs={"class": "form-control"}))
     email = forms.EmailField(widget=forms.EmailInput(attrs={"class": "form-control", "autocomplete": "off"}))
     
-    # NEW: Optional password field for updating/resetting password
     password = forms.CharField(
         widget=forms.PasswordInput(attrs={"class": "form-control", "id": "id_password"}),
         required=False,
@@ -99,3 +97,24 @@ class StaffUpdateForm(forms.ModelForm):
             elif isinstance(field.widget, forms.CheckboxInput):
                 css = "form-check-input"
             field.widget.attrs["class"] = css
+
+    def save(self, commit=True):
+        # Save the staff instance first
+        staff = super().save(commit=False)
+        
+        # Update the related User model fields
+        user = staff.user
+        user.first_name = self.cleaned_data["first_name"]
+        user.last_name = self.cleaned_data["last_name"]
+        user.email = self.cleaned_data["email"]
+        
+        password = self.cleaned_data.get("password")
+        if password:
+            user.set_password(password)
+            
+        if commit:
+            user.save()
+            staff.save()
+            self.save_m2m()
+            
+        return staff

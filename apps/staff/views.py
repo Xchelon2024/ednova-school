@@ -73,6 +73,9 @@ def staff_detail(request, pk):
     return render(request, "staff/detail.html", {"staff": staff})
 
 
+
+
+
 @role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def staff_update(request, pk):
     staff = get_object_or_404(Staff.objects.select_related("user"), pk=pk)
@@ -82,35 +85,19 @@ def staff_update(request, pk):
         form = StaffUpdateForm(request.POST, request.FILES, instance=staff)
 
         if form.is_valid():
-            updated_staff = form.save()
-
-            user = staff.user
-            user.first_name = form.cleaned_data["first_name"]
-            user.last_name = form.cleaned_data["last_name"]
-            user.email = form.cleaned_data["email"]
-            user.save()
+            updated_staff = form.save()  # Handles staff and user save automatically!
 
             if was_active and not updated_staff.active:
                 TeacherSubject.objects.filter(
                     teacher=updated_staff, active=True
                 ).update(active=False)
-
-                messages.success(
-                    request,
-                    "Teacher deactivated successfully. Their teaching assignments have also been deactivated.",
-                )
+                messages.success(request, "Teacher deactivated successfully. Teaching assignments deactivated.")
             elif not was_active and updated_staff.active:
-                messages.success(
-                    request,
-                    "Teacher activated successfully. Previous teaching assignments remain inactive.",
-                )
+                messages.success(request, "Teacher activated successfully.")
             else:
-                messages.success(
-                    request, "Teacher details updated successfully."
-                )
+                messages.success(request, "Teacher details updated successfully.")
 
             return redirect("staff:detail", pk=staff.pk)
-
     else:
         form = StaffUpdateForm(instance=staff)
         form.fields["first_name"].initial = staff.user.first_name
@@ -118,10 +105,6 @@ def staff_update(request, pk):
         form.fields["email"].initial = staff.user.email
 
     return render(request, "staff/update.html", {"form": form, "staff": staff})
-
-
-
-
 
 
 @role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
