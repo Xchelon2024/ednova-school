@@ -41,6 +41,7 @@ from apps.students.models import Student
 from core.models import School
 
 
+
 # -----------------------------------------------------------------------------
 # HELPER UTILITIES
 # -----------------------------------------------------------------------------
@@ -653,3 +654,56 @@ class AnnualReportCardView(View):
             "subject_results": subject_results,
         }
         return render(request, "reports/annual_report.html", context)
+
+
+@login_required
+@role_required([User.Role.TEACHER])
+def class_teacher_students(request):
+    teacher = get_object_or_404(Staff, user=request.user, active=True)
+    class_teacher = ClassTeacher.objects.filter(teacher=teacher, active=True).first()
+    
+    students = []
+    if class_teacher:
+        students = Student.objects.filter(
+            current_class_arm=class_teacher.class_arm,
+            active=True
+        ).select_related("user")
+
+    context = {
+        "class_teacher": class_teacher,
+        "students": students,
+    }
+    return render(request, "staff/class_teacher_students1.html", context)
+
+
+@login_required
+@role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN])
+def teacher_student_report(request, student_id):
+    # FIXED: Use 'academic_class' and 'class_arm' instead of current_class / current_class_arm
+    student = get_object_or_404(
+        Student.objects.select_related("user", "academic_class", "class_arm"), 
+        pk=student_id
+    )
+    
+    # If the user is a teacher (and not an admin), verify they teach this specific class arm!
+    if request.user.role == User.Role.TEACHER:
+        is_class_teacher = ClassTeacher.objects.filter(
+            teacher__user=request.user,
+            class_arm=student.class_arm,  # Also updated to student.class_arm
+            active=True
+        ).exists()
+        
+        if not is_class_teacher:
+            messages.error(request, "You are not authorized to view report sheets for students outside your assigned class.")
+            return redirect("staff:teacher_dashboard")
+    # Reuse your existing report context generation logic here...
+    context = {
+        "student": student,
+        # ... add your report rows, assessments, attendance, etc.
+    }
+    
+    # Render using a dedicated teacher-safe layout template
+    return render(request, "reports/teacher_student_report.html", context)
+
+    # Rest of your report logic...
+

@@ -30,18 +30,16 @@
             <div class="text-muted">{{ class_arm }}</div>
         </div>
 
-        <div>
-             <a href="{% url 'staff:teacher_dashboard' %}" class="btn btn-outline-secondary">
-            &larr; Teacher Dashboard
-        </a>
-         <a href="{% url 'attendance:register' class_arm_id=class_teacher_assignment.class_arm.id %}"
-       class="btn btn-outline-primary">
-        <i class="fas fa-calendar-check me-1"></i>
-        Take Attendance
-    </a>
-
+        <div class="d-flex gap-2">
+            <a href="{% url 'staff:teacher_dashboard' %}" class="btn btn-outline-secondary">
+                &larr; Teacher Dashboard
+            </a>
+            {% if class_teacher_assignment %}
+            <a href="{% url 'attendance:register' class_arm_id=class_teacher_assignment.class_arm.id %}" class="btn btn-outline-primary">
+                <i class="fas fa-calendar-check me-1"></i> Take Attendance
+            </a>
+            {% endif %}
         </div>
-       
     </div>
 
     <!-- SUMMARY CARDS -->
@@ -76,23 +74,19 @@
 
     <!-- TODAY'S ATTENDANCE -->
     <div class="card border-0 shadow-sm mb-4">
-        <div class="card-body" href="">
+        <div class="card-body">
             <div class="d-flex justify-content-between align-items-center">
                 <div>
                     <h5 class="mb-1">Today's Attendance</h5>
                     <div class="small text-muted">Attendance recorded for {{ class_arm }}</div>
                 </div>
                 <div class="text-end">
-                    <h3 class="fw-bold mb-0">{{ today_attendance_percentage|floatformat:1 }}%</h3>
+                    <h3 class="fw-bold mb-0">{{ today_attendance_percentage|default:0|floatformat:1 }}%</h3>
                     <div class="small text-muted">Attendance Rate</div>
                 </div>
             </div>
             <div class="progress mt-3" style="height: 8px;">
-                <div class="progress-bar bg-success" role="progressbar" style="width: {{ today_attendance_percentage }}%;"></div>
-
-            </div>
-            <div>
-                
+                <div class="progress-bar bg-success" role="progressbar" style="width: {{ today_attendance_percentage|default:0 }}%;"></div>
             </div>
         </div>
     </div>
@@ -112,7 +106,7 @@
                             <th>Student</th>
                             <th>Admission No.</th>
                             <th>Gender</th>
-                            <th class="text-end" style="width: 120px;">Action</th>
+                            <th class="text-end" style="width: 220px;">Action</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -123,10 +117,22 @@
                             <td>{{ student.registration_number }}</td>
                             <td>{{ student.gender }}</td>
                             <td class="text-end">
-                                <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#studentModal{{ student.pk }}">
-                                    View Student
-                                </button>
+                                <div class="d-flex justify-content-end gap-1">
+                                    <!-- View Report (HTML) Button -->
+                                    <a href="{% url 'reports:teacher_student_report' student.id %}?session={{ current_session.id }}&term={{ current_term.id }}" 
+                                       class="btn btn-sm btn-info text-white" target="_blank" title="View Report Card">
+                                        <i class="fas fa-file-alt"></i> Report
+                                    </a>
+                                    <!-- Modal Trigger Button -->
+                                    <button type="button" class="btn btn-sm btn-outline-primary" data-bs-toggle="modal" data-bs-target="#studentModal{{ student.pk }}">
+                                        Profile
+                                    </button>
+                                </div>
                             </td>
+                        </tr>
+                        {% empty %}
+                        <tr>
+                            <td colspan="5" class="text-center text-muted py-4">No active students in this class arm yet.</td>
                         </tr>
                         {% endfor %}
                     </tbody>
@@ -239,6 +245,10 @@
 
 <script>
     $(document).ready(function() {
+        if ($.fn.DataTable.isDataTable('#studentsTable')) {
+            $('#studentsTable').DataTable().destroy();
+        }
+        
         $('#studentsTable').DataTable({
             "responsive": true,
             "autoWidth": false,

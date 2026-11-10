@@ -1,0 +1,108 @@
+{% extends "base.html" %} <!-- Or your staff layout base template -->
+
+{% block title %}Student Report Card - {{ student.user.get_full_name }}{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+    <!-- Top Action Toolbar (Teacher Isolated Flow) -->
+    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
+        <div>
+            <a href="{% url 'staff:class_teacher_students' %}" class="btn btn-secondary btn-sm">
+                <i class="fas fa-arrow-left me-1"></i> Back to My Class Roster
+            </a>
+        </div>
+        <div>
+            <button onclick="window.print()" class="btn btn-primary btn-sm">
+                <i class="fas fa-print me-1"></i> Print / Save PDF
+            </button>
+        </div>
+    </div>
+
+    <!-- Student Report Card Container -->
+    <div class="card shadow-sm p-4 bg-white">
+        <!-- School Header -->
+        <div class="text-center border-bottom pb-3 mb-4">
+            <h2 class="fw-bold text-uppercase text-primary mb-1">School Management System</h2>
+            <h5 class="text-muted mb-0">Student Terminal Report Card</h5>
+            <span class="badge bg-info text-dark mt-2">Session: {{ session.name|default:"N/A" }} | Term: {{ term.name|default:"N/A" }}</span>
+        </div>
+
+        <!-- Student Biodata Summary -->
+        <div class="row mb-4 bg-light p-3 rounded">
+            <div class="col-md-6">
+                <p class="mb-1"><strong>Full Name:</strong> {{ student.user.get_full_name }}</p>
+                <p class="mb-1"><strong>Admission Number:</strong> {{ student.registration_number }}</p>
+            </div>
+            <div class="col-md-6">
+                <p class="mb-1"><strong>Class:</strong> {{ student.academic_class.name }} {{ student.class_arm.name|default:"" }}</p>
+                <p class="mb-1"><strong>Gender:</strong> {{ student.get_gender_display|default:student.gender }}</p>
+            </div>
+        </div>
+
+        <!-- Academic Performance Table -->
+        <div class="table-responsive mb-4">
+            <table class="table table-bordered align-middle">
+                <thead class="table-dark text-center">
+                    <tr>
+                        <th>S/N</th>
+                        <th class="text-start">Subject</th>
+                        {% for asm in assessments %}
+                            <th>{{ asm.name|upper }}<br><small>({{ asm.score }})</small></th>
+                        {% empty %}
+                            <th>CA1</th>
+                            <th>EXAM</th>
+                        {% endfor %}
+                        <th>Total (100)</th>
+                        <th>Grade</th>
+                        <th class="text-start">Remarks</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for row in report_rows %}
+                    <tr>
+                        <td class="text-center">{{ forloop.counter }}</td>
+                        <td class="fw-bold">{{ row.subject.name|upper }}</td>
+                        
+                        {% for cell in row.cells %}
+                            <td class="text-center">{{ cell.score|default:"-" }}</td>
+                        {% endfor %}
+
+                        <td class="text-center fw-bold">{{ row.total }}</td>
+                        <td class="text-center fw-bold">{{ row.grade }}</td>
+                        <td class="text-start">{{ row.remark|default:"-" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="10" class="text-center text-muted py-4">No result records found for this term.</td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Summary Statistics -->
+        <div class="row bg-light p-3 rounded mb-4 text-center">
+            <div class="col-md-3"><strong>Subjects Taken:</strong> {{ report_rows|length }}</div>
+            <div class="col-md-3"><strong>Overall Total:</strong> {{ overall_total }}</div>
+            <div class="col-md-3"><strong>Average:</strong> {{ overall_average }}%</div>
+            <div class="col-md-3"><strong>Class Position:</strong> {{ student_position }} / {{ class_population }}</div>
+        </div>
+
+        <!-- Teacher Remarks Section -->
+        <div class="row mt-4">
+            <div class="col-md-6 mb-3">
+                <div class="p-3 border rounded">
+                    <strong>Class Teacher's Remark:</strong>
+                    <p class="text-muted mt-2 mb-0">{{ teacher_remark|default:"No remark recorded yet." }}</p>
+                </div>
+            </div>
+            <div class="col-md-6 mb-3">
+                <div class="p-3 border rounded">
+                    <strong>Principal's Remark:</strong>
+                    <p class="text-muted mt-2 mb-0">{{ principal_remark|default:"Pending principal approval." }}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

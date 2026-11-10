@@ -35,6 +35,10 @@ urlpatterns = [
         views.AnnualReportCardView.as_view(),
         name="annual_report",
     ),
+     # Admin / general route
+    path("student/<int:student_id>/", views.student_report, name="student_report"),
+     # Dedicated Teacher-isolated route
+    path("teacher/student/<int:student_id>/", views.teacher_student_report, name="teacher_student_report"),
 
 ]
 
