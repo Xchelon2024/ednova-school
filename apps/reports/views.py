@@ -676,34 +676,188 @@ def class_teacher_students(request):
     return render(request, "staff/class_teacher_students1.html", context)
 
 
+
 @login_required
 @role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def teacher_student_report(request, student_id):
-    # FIXED: Use 'academic_class' and 'class_arm' instead of current_class / current_class_arm
     student = get_object_or_404(
-        Student.objects.select_related("user", "academic_class", "class_arm"), 
-        pk=student_id
+        Student.objects.select_related("user", "class_arm", "class_arm__academic_class"),
+        pk=student_id,
     )
     
-    # If the user is a teacher (and not an admin), verify they teach this specific class arm!
+    # Verify class teacher ownership if the user is a regular teacher
     if request.user.role == User.Role.TEACHER:
         is_class_teacher = ClassTeacher.objects.filter(
             teacher__user=request.user,
-            class_arm=student.class_arm,  # Also updated to student.class_arm
+            class_arm=student.class_arm,
             active=True
         ).exists()
         
         if not is_class_teacher:
-            messages.error(request, "You are not authorized to view report sheets for students outside your assigned class.")
+            messages.error(request, "You are not authorized to view report sheets for students outside your assigned class arm.")
             return redirect("staff:teacher_dashboard")
-    # Reuse your existing report context generation logic here...
+
+    session_id = request.GET.get("session")
+    term_id = request.GET.get("term")
+
+    if session_id and session_id.isdigit():
+        session = AcademicSession.objects.filter(pk=session_id).first()
+    else:
+        session = (
+            AcademicSession.objects.filter(is_current=True).first()
+            or AcademicSession.objects.filter(is_active=True).first()
+            or AcademicSession.objects.last()
+        )
+
+    if term_id and term_id.isdigit():
+        term = AcademicTerm.objects.filter(pk=term_id).first()
+    else:
+        term = (
+            AcademicTerm.objects.filter(academic_session=session, is_current=True).first()
+            if session
+            else None
+        ) or (
+            AcademicTerm.objects.filter(academic_session=session).first()
+            if session
+            else AcademicTerm.objects.first()
+        )
+
+    if not session or not term:
+        messages.error(request, "No valid academic session or term found.")
+        return redirect("staff:class_teacher_students")
+
+    assessments = list(AssessmentType.objects.filter(active=True).order_by("order"))
+
+    # Teachers can view results regardless of publication status for review purposes
+    results = Result.objects.filter(
+        student_subject__student=student,
+        result_sheet__academic_session=session,
+        result_sheet__academic_term=term,
+    ).select_related(
+        "student_subject__class_subject__subject",
+        "assessment",
+    ).order_by("student_subject__class_subject__subject__name", "assessment__order")
+
+    subject_map = {}
+    for res in results:
+        subject = res.student_subject.class_subject.subject
+        if subject.id not in subject_map:
+            subject_map[subject.id] = {
+                "subject": subject,
+                "scores": {},
+                "total": Decimal("0"),
+            }
+        subject_map[subject.id]["scores"][res.assessment_id] = res.score
+        subject_map[subject.id]["total"] += res.score
+
+    max_total = sum(getattr(asm, "score", 100) for asm in assessments) or 100
+
+    report_rows = []
+    for data in subject_map.values():
+        cells = [
+            {
+                "assessment": assessment,
+                "score": data["scores"].get(assessment.id, "-"),
+            }
+            for assessment in assessments
+        ]
+
+        total = data["total"]
+        average = (float(total) / max_total * 100) if max_total else 0
+        grade, remark = grade_for(average)
+
+        report_rows.append({
+            "subject": data["subject"],
+            "cells": cells,
+            "total": total,
+            "average": round(average, 2),
+            "grade": grade,
+            "remark": remark,
+        })
+
+    overall_total = sum(row["total"] for row in report_rows)
+    overall_average = (float(overall_total) / len(report_rows)) if report_rows else 0
+
+    # Class Position Calculation (incorporating published or all results depending on preference)
+    class_students = Student.objects.filter(class_arm=student.class_arm, active=True)
+    class_population = class_students.count()
+
+    aggregated_averages = (
+        Result.objects.filter(
+            student_subject__student__class_arm=student.class_arm,
+            result_sheet__academic_session=session,
+            result_sheet__academic_term=term,
+        )
+        .values("student_subject__student")
+        .annotate(
+            total_score=Sum("score"),
+            subject_count=Count("student_subject__class_subject__subject", distinct=True),
+        )
+    )
+
+    student_ranks = []
+    for item in aggregated_averages:
+        avg = item["total_score"] / item["subject_count"] if item["subject_count"] else 0
+        student_ranks.append({
+            "student_id": item["student_subject__student"],
+            "average": float(avg),
+        })
+
+    student_ranks.sort(key=lambda x: x["average"], reverse=True)
+
+    student_position = None
+    rank = 0
+    previous_average = None
+    for index, item in enumerate(student_ranks):
+        if item["average"] != previous_average:
+            rank = index + 1
+            previous_average = item["average"]
+        if item["student_id"] == student.id:
+            student_position = rank
+            break
+
+    # Attendance Data
+    attendance_records = AttendanceRecord.objects.filter(
+        student=student,
+        academic_session=session,
+        academic_term=term,
+    )
+    days_present = attendance_records.filter(status="present").count()
+    days_absent = attendance_records.filter(status="absent").count()
+    times_late = attendance_records.filter(status="late").count()
+    school_days = attendance_records.count()
+
+    # Domains Rating Resolution
+    domain_data = get_domain_ratings([student], session, term).get(
+        student.id, {"affective": {}, "psychomotor": {}}
+    )
+
+    # Class Teacher Comment
+    comment_obj = ClassTeacherComment.objects.filter(
+        student=student, academic_session=session, academic_term=term
+    ).first()
+    teacher_remark = comment_obj.comment if comment_obj else ""
+
     context = {
         "student": student,
-        # ... add your report rows, assessments, attendance, etc.
+        "session": session,
+        "term": term,
+        "all_sessions": AcademicSession.objects.all(),
+        "all_terms": AcademicTerm.objects.all(),
+        "assessments": assessments,
+        "report_rows": report_rows,
+        "overall_total": overall_total,
+        "overall_average": round(overall_average, 2),
+        "student_position": student_position or "N/A",
+        "class_population": class_population,
+        "school_days": school_days,
+        "days_present": days_present,
+        "days_absent": days_absent,
+        "times_late": times_late,
+        "affective_ratings": domain_data["affective"],
+        "psychomotor_ratings": domain_data["psychomotor"],
+        "rating_scale": RATING_SCALE,
+        "teacher_remark": teacher_remark,
     }
-    
-    # Render using a dedicated teacher-safe layout template
+
     return render(request, "reports/teacher_student_report.html", context)
-
-    # Rest of your report logic...
-

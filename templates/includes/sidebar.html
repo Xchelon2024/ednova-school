@@ -185,19 +185,13 @@
               <p>Report Assessment</p>
             </a>
           </li>
-
-          <li class="nav-item {% if request.resolver_match.url_name == 'class_teacher_students' %}active{% endif %}">
-            <a href="{% url 'staff:class_teacher_students' %}">
-              <i class="fas fa-users"></i>
-              <p>Manage Students</p>
-            </a>
-          </li>
-          <li class="nav-item {% if request.resolver_match.url_name == 'class_teacher_students' %}active{% endif %}">
-            <a href="{% url 'staff:class_teacher_students' %}">
-              <i class="fas fa-users"></i>
-              <p>Manage Students</p>
-            </a>
-          </li>
+<li class="nav-item {% if request.resolver_match.url_name == 'class_teacher_students' %}active{% endif %}">
+    <a href="{% url 'staff:class_teacher_students' %}">
+        <i class="fas fa-users"></i>
+        <p>Class Reports</p>
+    </a>
+</li>
+         
 
           <li class="nav-item {% if request.resolver_match.url_name == 'change_password' %}active{% endif %}">
             <a href="{% url 'accounts:change_password' %}">

@@ -15,7 +15,7 @@ urlpatterns = [
         name="student_report_personal",
     ),
 
-
+   
     path(
         "dashboard/",
         views.report_card_dashboard,
@@ -39,6 +39,7 @@ urlpatterns = [
     path("student/<int:student_id>/", views.student_report, name="student_report"),
      # Dedicated Teacher-isolated route
     path("teacher/student/<int:student_id>/", views.teacher_student_report, name="teacher_student_report"),
+    path("my-class/students/", views.class_teacher_students, name="class_teacher_students"),
 
 ]
 

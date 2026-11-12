@@ -1,108 +1,357 @@
-{% extends "base.html" %} <!-- Or your staff layout base template -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Review: {{ student.user.get_full_name|slugify }}_{{ student.registration_number|slugify }}_ReportCard</title>
+    
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        @page {
+            size: A4 portrait;
+            margin: 5mm;
+        }
 
-{% block title %}Student Report Card - {{ student.user.get_full_name }}{% endblock %}
+        /* STRICTLY DISABLE PRINTING FOR TEACHERS */
+        @media print {
+            body {
+                display: none !important;
+            }
+        }
 
-{% block content %}
-<div class="container-fluid py-4">
-    <!-- Top Action Toolbar (Teacher Isolated Flow) -->
-    <div class="d-flex justify-content-between align-items-center mb-4 no-print">
-        <div>
-            <a href="{% url 'staff:class_teacher_students' %}" class="btn btn-secondary btn-sm">
-                <i class="fas fa-arrow-left me-1"></i> Back to My Class Roster
-            </a>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            color: #0f172a;
+            background-color: #f1f5f9;
+            font-size: 10px;
+        }
+
+        .report-card {
+            width: 200mm;
+            height: 287mm;
+            margin: 10px auto;
+            background: #ffffff;
+            padding: 8mm;
+            box-sizing: border-box;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .school-header h2 {
+            color: #0f172a;
+            font-weight: 800;
+            font-size: 20px;
+            letter-spacing: 0.5px;
+            margin-bottom: 1px;
+        }
+
+        .report-banner {
+            background-color: #1e3a8a;
+            color: #ffffff;
+            text-align: center;
+            font-weight: 700;
+            font-size: 11.5px;
+            padding: 4px 0;
+            letter-spacing: 0.8px;
+            text-transform: uppercase;
+            border-radius: 2px;
+            margin: 6px 0;
+        }
+
+        .table-custom {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 5px;
+        }
+
+        .table-custom th, .table-custom td {
+            border: 1px solid #cbd5e1;
+            padding: 2.5px 4px;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        .table-custom th {
+            background-color: #f1f5f9;
+            color: #0f172a;
+            font-weight: 700;
+            font-size: 9.5px;
+        }
+
+        .table-custom td {
+            font-size: 9.5px;
+        }
+
+        .text-start-custom {
+            text-align: left !important;
+        }
+
+        .section-header-blue {
+            background-color: #1e3a8a !important;
+            color: #ffffff !important;
+            font-weight: 700;
+            text-transform: uppercase;
+            font-size: 9px;
+            padding: 2.5px !important;
+        }
+
+        .signature-line {
+            border-top: 1px dashed #64748b;
+            width: 75%;
+            margin: 12px auto 2px auto;
+        }
+    </style>
+</head>
+<body>
+
+<!-- Teacher Review Navigation Toolbar (No Print Button) -->
+<div class="d-flex justify-content-between align-items-center py-2 px-4 bg-dark text-white mb-2">
+    <div>
+        <a href="{% url 'staff:class_teacher_students' %}" class="btn btn-sm btn-outline-light">
+            <i class="fas fa-arrow-left me-1"></i> Back to Class Roster
+        </a>
+    </div>
+    <div class="small text-warning fw-bold">
+        <i class="fas fa-eye me-1"></i> Data Verification & Completion Review Mode (Printing Restricted)
+    </div>
+</div>
+
+<div class="report-card">
+    <!-- Header with School Info & Student Photo -->
+    <div class="row align-items-center">
+        <div class="col-2 text-center">
+            {% if school_info.logo %}
+                <img src="{{ school_info.logo.url }}" alt="School Logo" style="max-height: 55px;">
+            {% else %}
+                <div class="border rounded p-1 bg-light text-muted fw-bold d-flex align-items-center justify-content-center" style="height: 55px; font-size: 9px;">
+                    SCHOOL LOGO
+                </div>
+            {% endif %}
         </div>
-        <div>
-            <button onclick="window.print()" class="btn btn-primary btn-sm">
-                <i class="fas fa-print me-1"></i> Print / Save PDF
-            </button>
+        <div class="col-8 text-center school-header">
+            <h2>{{ school_info.name|default:"EdNova Solutions" }}</h2>
+            <p class="mb-0 text-secondary" style="font-size: 8.5px;">
+                {{ school_info.address|default:"77 Xchelon Suites Ibadan, Oyo State." }}<br>
+                Tel: {{ school_info.phone|default:"08032268757" }} | Email: {{ school_info.email|default:"admin@ednova.com.ng" }}
+            </p>
+        </div>
+        <div class="col-2 text-center">
+            {% if student.passport %}
+                <img src="{{ student.passport.url }}" alt="Student Photo" class="border rounded" style="width: 50px; height: 55px; object-fit: cover;">
+            {% elif student.user.profile_picture %}
+                <img src="{{ student.user.profile_picture.url }}" alt="Student Photo" class="border rounded" style="width: 50px; height: 55px; object-fit: cover;">
+            {% else %}
+                <div class="border rounded bg-light d-flex align-items-center justify-content-center" style="width: 50px; height: 55px; margin: auto; font-size: 8px; font-weight: bold;">
+                    PHOTO
+                </div>
+            {% endif %}
         </div>
     </div>
 
-    <!-- Student Report Card Container -->
-    <div class="card shadow-sm p-4 bg-white">
-        <!-- School Header -->
-        <div class="text-center border-bottom pb-3 mb-4">
-            <h2 class="fw-bold text-uppercase text-primary mb-1">School Management System</h2>
-            <h5 class="text-muted mb-0">Student Terminal Report Card</h5>
-            <span class="badge bg-info text-dark mt-2">Session: {{ session.name|default:"N/A" }} | Term: {{ term.name|default:"N/A" }}</span>
-        </div>
+    <!-- Student & Term Banner -->
+    <div class="report-banner">
+        {{ student.user.get_full_name}} — {{ session.name }} {{ term.name|upper }} TERM STUDENT REPORT
+    </div>
 
-        <!-- Student Biodata Summary -->
-        <div class="row mb-4 bg-light p-3 rounded">
-            <div class="col-md-6">
-                <p class="mb-1"><strong>Full Name:</strong> {{ student.user.get_full_name }}</p>
-                <p class="mb-1"><strong>Admission Number:</strong> {{ student.registration_number }}</p>
-            </div>
-            <div class="col-md-6">
-                <p class="mb-1"><strong>Class:</strong> {{ student.academic_class.name }} {{ student.class_arm.name|default:"" }}</p>
-                <p class="mb-1"><strong>Gender:</strong> {{ student.get_gender_display|default:student.gender }}</p>
-            </div>
-        </div>
+    <!-- Student Bio Data -->
+    <table class="table-custom">
+        <tr>
+            <th class="text-start-custom" style="width: 12%;">SURNAME:</th>
+            <td class="text-start-custom fw-bold" style="width: 21%;">{{ student.user.last_name|upper }}</td>
+            <th class="text-start-custom" style="width: 12%;">OTHER NAMES:</th>
+            <td class="text-start-custom fw-bold" style="width: 21%;">{{ student.user.first_name|upper }} {{ student.middle_name|default:""|upper }}</td>
+            <th class="text-start-custom" style="width: 12%;">CLASS:</th>
+            <td class="text-start-custom fw-bold" style="width: 22%;">{{ student.class_arm.academic_class.name }} {{ student.class_arm.name }}</td>
+        </tr>
+        <tr>
+            <th class="text-start-custom">ADMISSION NO:</th>
+            <td class="text-start-custom">{{ student.registration_number|default:student.admission_number|default:"N/A" }}</td>
+            <th class="text-start-custom">GENDER:</th>
+            <td class="text-start-custom">{{ student.gender|default:"N/A"|upper }}</td>
+            <th class="text-start-custom">ACADEMIC SESSION:</th>
+            <td class="text-start-custom">{{ session.name }}</td>
+        </tr>
+        <tr>
+            <th class="text-start-custom">STUDENT TYPE:</th>
+            <td class="text-start-custom">{{ student.student_type|default:"Day" }}</td>
+            <th class="text-start-custom">CLASS POPULATION:</th>
+            <td class="text-start-custom">{{ class_population|default:"-" }}</td>
+            <th class="text-start-custom">NEXT TERM STARTS:</th>
+            <td class="text-start-custom">{{ next_term_begins|default:"TBA" }}</td>
+        </tr>
+    </table>
 
-        <!-- Academic Performance Table -->
-        <div class="table-responsive mb-4">
-            <table class="table table-bordered align-middle">
-                <thead class="table-dark text-center">
+    <!-- Academic Performance Table -->
+    <table class="table-custom">
+        <thead>
+            <tr>
+                <th style="width: 4%;">S/N</th>
+                <th class="text-start-custom" style="width: 30%;">SUBJECT</th>
+                {% for asm in assessments %}
+                    <th>{{ asm.code|default:asm.name|upper }}<br><small>({{ asm.score }})</small></th>
+                {% empty %}
+                    <th>CA1<br><small>(10)</small></th>
+                    <th>CA2<br><small>(10)</small></th>
+                    <th>EXAM<br><small>(70)</small></th>
+                {% endfor %}
+                <th style="width: 8%;">TOTAL<br><small>(100)</small></th>
+                <th style="width: 8%;">GRADE</th>
+                <th class="text-start-custom" style="width: 18%;">REMARKS</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in report_rows %}
+            <tr>
+                <td>{{ forloop.counter }}</td>
+                <td class="text-start-custom fw-bold">{{ row.subject.name|upper }}</td>
+                {% for cell in row.cells %}
+                    <td>{{ cell.score }}</td>
+                {% endfor %}
+                <td class="fw-bold">{{ row.total }}</td>
+                <td class="fw-bold">{{ row.grade }}</td>
+                <td class="text-start-custom">
+                    {% if row.grade == 'A' %}Distinction
+                    {% elif row.grade == 'B' %}Very Good
+                    {% elif row.grade == 'C' %}Credit
+                    {% elif row.grade == 'D' %}Pass
+                    {% elif row.grade == 'E' %}Pass
+                    {% else %}Fail{% endif %}
+                </td>
+            </tr>
+            {% empty %}
+            <tr>
+                <td colspan="10" class="text-muted py-3">No result records found for this term.</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+    <!-- Summary Statistics -->
+    <table class="table-custom">
+        <tr style="background-color: #f8fafc;">
+            <td class="text-start-custom fw-bold" style="width: 25%;">SUBJECTS TAKEN: {{ report_rows|length }}</td>
+            <td class="text-start-custom fw-bold" style="width: 25%;">OVERALL TOTAL: {{ overall_total }}</td>
+            <td class="fw-bold" style="width: 25%;">PERCENTAGE: {{ overall_average }}%</td>
+            <td class="fw-bold" style="width: 25%;">CLASS POSITION: {{ student_position }} / {{ class_population }}</td>
+        </tr>
+    </table>
+
+    <!-- Domain Tables & Grading Key Grid -->
+    <div class="row g-1 mb-1">
+        <!-- Attendance Record -->
+        <div class="col-2" style="width: 18%;">
+            <table class="table-custom">
+                <thead>
+                    <tr><th colspan="3" class="section-header-blue">ATTENDANCE</th></tr>
                     <tr>
-                        <th>S/N</th>
-                        <th class="text-start">Subject</th>
-                        {% for asm in assessments %}
-                            <th>{{ asm.name|upper }}<br><small>({{ asm.score }})</small></th>
-                        {% empty %}
-                            <th>CA1</th>
-                            <th>EXAM</th>
-                        {% endfor %}
-                        <th>Total (100)</th>
-                        <th>Grade</th>
-                        <th class="text-start">Remarks</th>
+                        <th>DAYS</th>
+                        <th>PRES</th>
+                        <th>ABS</th>
                     </tr>
                 </thead>
                 <tbody>
-                    {% for row in report_rows %}
                     <tr>
-                        <td class="text-center">{{ forloop.counter }}</td>
-                        <td class="fw-bold">{{ row.subject.name|upper }}</td>
-                        
-                        {% for cell in row.cells %}
-                            <td class="text-center">{{ cell.score|default:"-" }}</td>
-                        {% endfor %}
+                        <td>{{ school_days|default:"0" }}</td>
+                        <td>{{ days_present|default:"0" }}</td>
+                        <td>{{ days_absent|default:"0" }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
 
-                        <td class="text-center fw-bold">{{ row.total }}</td>
-                        <td class="text-center fw-bold">{{ row.grade }}</td>
-                        <td class="text-start">{{ row.remark|default:"-" }}</td>
-                    </tr>
-                    {% empty %}
+        <!-- Affective Domain -->
+        <div class="col-3" style="width: 27%;">
+            <table class="table-custom">
+                <thead>
+                    <tr><th colspan="2" class="section-header-blue">AFFECTIVE DOMAIN</th></tr>
                     <tr>
-                        <td colspan="10" class="text-center text-muted py-4">No result records found for this term.</td>
+                        <th class="text-start-custom">TRAIT</th>
+                        <th style="width: 25%;">RATING</th>
                     </tr>
+                </thead>
+                <tbody>
+                    {% for item in affective_ratings %}
+                        <tr>
+                            <td class="text-start-custom">{{ item.name }}</td>
+                            <td class="fw-bold">{{ item.rating }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="2" class="text-muted">No ratings recorded</td></tr>
                     {% endfor %}
                 </tbody>
             </table>
         </div>
 
-        <!-- Summary Statistics -->
-        <div class="row bg-light p-3 rounded mb-4 text-center">
-            <div class="col-md-3"><strong>Subjects Taken:</strong> {{ report_rows|length }}</div>
-            <div class="col-md-3"><strong>Overall Total:</strong> {{ overall_total }}</div>
-            <div class="col-md-3"><strong>Average:</strong> {{ overall_average }}%</div>
-            <div class="col-md-3"><strong>Class Position:</strong> {{ student_position }} / {{ class_population }}</div>
+        <!-- Psychomotor Domain -->
+        <div class="col-3" style="width: 27%;">
+            <table class="table-custom">
+                <thead>
+                    <tr><th colspan="2" class="section-header-blue">PSYCHOMOTOR DOMAIN</th></tr>
+                    <tr>
+                        <th class="text-start-custom">SKILL</th>
+                        <th style="width: 25%;">RATING</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for item in psychomotor_ratings %}
+                        <tr>
+                            <td class="text-start-custom">{{ item.name }}</td>
+                            <td class="fw-bold">{{ item.rating }}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="2" class="text-muted">No ratings recorded</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
         </div>
 
-        <!-- Teacher Remarks Section -->
-        <div class="row mt-4">
-            <div class="col-md-6 mb-3">
-                <div class="p-3 border rounded">
-                    <strong>Class Teacher's Remark:</strong>
-                    <p class="text-muted mt-2 mb-0">{{ teacher_remark|default:"No remark recorded yet." }}</p>
-                </div>
-            </div>
-            <div class="col-md-6 mb-3">
-                <div class="p-3 border rounded">
-                    <strong>Principal's Remark:</strong>
-                    <p class="text-muted mt-2 mb-0">{{ principal_remark|default:"Pending principal approval." }}</p>
-                </div>
-            </div>
+        <!-- Grading Key -->
+        <div class="col-3" style="width: 28%;">
+            <table class="table-custom">
+                <thead>
+                    <tr><th colspan="3" class="section-header-blue">GRADING SCALE</th></tr>
+                    <tr>
+                        <th>SCORE</th>
+                        <th>GRADE</th>
+                        <th>REMARK</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr><td>70 - 100</td><td>A</td><td>Distinction</td></tr>
+                    <tr><td>60 - 69</td><td>B</td><td>Very Good</td></tr>
+                    <tr><td>50 - 59</td><td>C</td><td>Credit</td></tr>
+                    <tr><td>45 - 49</td><td>D</td><td>Pass</td></tr>
+                    <tr><td>40 - 44</td><td>E</td><td>Pass</td></tr>
+                    <tr><td>0 - 39</td><td>F</td><td>Fail</td></tr>
+                </tbody>
+            </table>
         </div>
     </div>
+
+    <!-- Remarks & Signatures -->
+    <table class="table-custom mt-1">
+        <tr>
+            <td class="text-start-custom" style="width: 50%; height: 42px; vertical-align: top;">
+                <strong style="color: #1e3a8a;">Class Teacher's Remark:</strong><br>
+                <span>{{ teacher_remark|default:"Satisfactory progress made this term. Continual effort is encouraged." }}</span>
+                <div class="text-center">
+                    <div class="signature-line"></div>
+                    <small class="text-muted" style="font-size: 8px;">Class Teacher Signature & Date</small>
+                </div>
+            </td>
+            <td class="text-start-custom" style="width: 50%; height: 42px; vertical-align: top;">
+                <strong style="color: #1e3a8a;">Principal's Remark:</strong><br>
+                <span>{{ principal_remark|default:"Good overall performance. Promoted / Approved." }}</span>
+                <div class="text-center">
+                    <div class="signature-line"></div>
+                    <small class="text-muted" style="font-size: 8px;">Principal Signature & Stamp</small>
+                </div>
+            </td>
+        </tr>
+    </table>
 </div>
-{% endblock %}
+
+</body>
+</html>
