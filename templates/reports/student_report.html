@@ -169,7 +169,7 @@
             <th class="text-start-custom" style="width: 12%;">OTHER NAMES:</th>
             <td class="text-start-custom fw-bold" style="width: 21%;">{{ student.user.first_name|default:student.user.first_name|upper }} {{ student.middle_name|default:""|upper }}</td>
             <th class="text-start-custom" style="width: 12%;">CLASS:</th>
-            <td class="text-start-custom fw-bold" style="width: 22%;">{{ student.class_arm.academic_class.name }} {{ student.class_arm.name }}</td>
+            <td class="text-start-custom fw-bold" style="width: 22%;"> {{ student.class_arm.name }}</td>
         </tr>
         <tr>
             <th class="text-start-custom">ADMISSION NO:</th>

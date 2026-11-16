@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="container py-4">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3 class="fw-bold mb-1">Assign Subjects by Class Arm</h3>
+            <p class="text-muted mb-0">Teacher: <span class="fw-semibold text-dark">{{ teacher.user.get_full_name }}</span> ({{ teacher.staff_id }})</p>
+        </div>
+        <a href="{% url 'staff:teacher_dashboard' %}" class="btn btn-outline-secondary">&larr; Back to Dashboard</a>
+    </div>
+
+    <form method="post">
+        {% csrf_token %}
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-light d-flex justify-content-between align-items-center py-3">
+                <span class="fw-bold text-dark"><i class="fas fa-chalkboard-teacher me-2"></i> Per-Arm Subject Selection</span>
+                <button type="submit" class="btn btn-primary px-4">Save Assignments</button>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle mb-0">
+                        <thead class="table-dark">
+                            <tr>
+                                <th style="width: 50px;" class="text-center">
+                                    <input type="checkbox" id="selectAll" class="form-check-input">
+                                </th>
+                                <th>Subject Name</th>
+                                <th>Subject Code</th>
+                                <th>Academic Class</th>
+                                <th>Class Arm</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in matrix_rows %}
+                            <tr>
+                                <td class="text-center">
+                                    <input class="form-check-input subject-checkbox" type="checkbox" 
+                                           name="assignment_keys" 
+                                           value="{{ row.key }}" 
+                                           {% if row.key in assigned_keys %}checked{% endif %}>
+                                </td>
+                                <td class="fw-bold text-dark">{{ row.subject.name }}</td>
+                                <td><span class="badge bg-secondary">{{ row.subject.code }}</span></td>
+                                <td><span class="badge bg-info text-dark">{{ row.academic_class.name }}</span></td>
+                                <td><span class="badge bg-primary">{{ row.class_arm.name }}</span></td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="5" class="text-center text-muted py-4">No class arms or subjects found in the system.</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card-footer bg-white border-0 py-3 d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary px-5">Save Assignments</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<!-- Select All Toggle Script -->
+<script>
+    document.getElementById('selectAll').addEventListener('change', function() {
+        const checkboxes = document.querySelectorAll('.subject-checkbox');
+        checkboxes.forEach(cb => cb.checked = this.checked);
+    });
+</script>
+{% endblock %}
