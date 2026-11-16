@@ -35,6 +35,10 @@ from .forms import (
 from .models import Student, StudentSubject
 from .services import StudentAdmissionService
 
+
+
+from django.db.models import Count, Q
+
 User = get_user_model()
 
 
@@ -349,12 +353,6 @@ def student_results(request):
 # -----------------------------------------------------------------------------
 
 
-@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN, User.Role.TEACHER])
-def student_list(request):
-    students = Student.objects.select_related(
-        "user", "academic_class", "class_arm"
-    )
-    return render(request, "students/student_list.html", {"students": students})
 
 
 @role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN, User.Role.TEACHER])
@@ -408,6 +406,68 @@ def student_detail(request, pk):
     }
 
     return render(request, "students/detail.html", context)
+
+
+
+
+
+
+
+
+
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN, User.Role.TEACHER])
+def student_list(request):
+    academic_session = get_active_session()
+    selected_class_id = request.GET.get("class_id", "").strip()
+    selected_arm_id = request.GET.get("arm_id", "").strip()
+
+    # 1. Fetch all classes with total student counts for the sidebar
+    classes = AcademicClass.objects.annotate(
+        student_count=Count("student")  # Adjust related_name if Student FK uses e.g. 'students'
+    ).order_by("name")
+
+    total_students_count = Student.objects.count()
+
+    # 2. Base student queryset
+    students = Student.objects.select_related(
+        "user", "academic_class", "class_arm"
+    ).order_by("user__first_name", "user__last_name")
+
+    selected_class = None
+    class_arms = ClassArm.objects.none()
+
+    # 3. Filter by selected Academic Class
+    if selected_class_id.isdigit():
+        selected_class = classes.filter(pk=int(selected_class_id)).first()
+        if selected_class:
+            students = students.filter(academic_class=selected_class)
+            class_arms = ClassArm.objects.filter(academic_class=selected_class).order_by("name")
+
+            # Optional secondary filter by Class Arm
+            if selected_arm_id.isdigit():
+                students = students.filter(class_arm_id=int(selected_arm_id))
+
+    context = {
+        "students": students,
+        "classes": classes,
+        "selected_class": selected_class,
+        "class_arms": class_arms,
+        "selected_arm_id": selected_arm_id,
+        "total_students_count": total_students_count,
+        "academic_session": academic_session,
+    }
+    return render(request, "students/student_list.html", context)
+
+
+
+
+
+
+
+
+
+
+
 
 
 @role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
