@@ -40,6 +40,11 @@ urlpatterns = [
      # Dedicated Teacher-isolated route
     path("teacher/student/<int:student_id>/", views.teacher_student_report, name="teacher_student_report"),
     path("my-class/students/", views.class_teacher_students, name="class_teacher_students"),
+    path(
+    "class-arm/<int:class_arm_id>/bulk-access/",
+    views.bulk_toggle_result_access,
+    name="bulk_toggle_result_access",
+),
 
 ]
 

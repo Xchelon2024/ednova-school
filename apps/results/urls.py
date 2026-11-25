@@ -62,4 +62,9 @@ urlpatterns = [
     path( "class-teacher/student/<int:student_id>/assessment/", views.student_domain_assessment, name="student_domain_assessment",),
     path( "domain-assessment/<int:class_arm_id>/<int:term_id>/", views.domain_assessment, name="domain_assessment",),
     path( "class-teacher/<int:class_arm_id>/comments/", views.class_teacher_comment, name="class_teacher_comment", ),
+    path(
+    "sheet/<int:sheet_id>/export-excel/",
+    views.export_result_sheet_excel,
+    name="export_result_sheet_excel",
+),
     ]

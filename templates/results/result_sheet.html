@@ -14,9 +14,12 @@
     <a href="{% url 'results:dashboard' %}" class="btn-ghost">
       <i class="fas fa-arrow-left"></i> Back
     </a>
-     <button onclick="myfun('pt')" class="btn btn-primary btn-sm">
-      <i class="fas fa-print"></i> Print / Export PDF
-    </button>
+     <a
+  href="{% url 'results:export_result_sheet_excel' result_sheet.id %}"
+  class="btn btn-success btn-sm"
+>
+  <i class="fas fa-file-excel me-1"></i> Download Excel
+</a>
   </div>
 </div>
 

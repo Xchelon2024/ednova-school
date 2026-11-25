@@ -23,6 +23,13 @@ from .models import (
 )
 
 
+import openpyxl
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
+from django.utils.text import slugify
+
 # -----------------------------------------------------------------------------
 # HELPER UTILITIES
 # -----------------------------------------------------------------------------
@@ -351,6 +358,230 @@ def result_sheet(request, result_sheet_id):
     }
 
     return render(request, "results/result_sheet.html", context)
+
+
+
+
+
+
+
+
+
+import openpyxl
+from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+from openpyxl.utils import get_column_letter
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404
+from django.utils.text import slugify
+
+
+@role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN])
+def export_result_sheet_excel(request, sheet_id):
+    result_sheet = get_object_or_404(
+        ResultSheet.objects.select_related(
+            "teacher_subject__academic_class",
+            "teacher_subject__class_arm",
+            "teacher_subject__subject",
+            "teacher_subject__teacher__user",
+            "academic_session",
+            "academic_term",
+        ),
+        pk=sheet_id,
+    )
+
+    assessments = list(AssessmentType.objects.filter(active=True).order_by("order"))
+
+    student_subjects = (
+        StudentSubject.objects.filter(
+            class_subject__academic_class=result_sheet.teacher_subject.academic_class,
+            student__class_arm=result_sheet.teacher_subject.class_arm,
+            class_subject__subject=result_sheet.teacher_subject.subject,
+        )
+        .select_related("student__user")
+        .order_by("student__registration_number")
+    )
+
+    existing_results = Result.objects.filter(result_sheet=result_sheet).select_related(
+        "student_subject", "assessment"
+    )
+    score_map = {
+        (res.student_subject_id, res.assessment_id): res.score
+        for res in existing_results
+    }
+
+    # --- Build Workbook ---
+    wb = openpyxl.Workbook()
+    ws = wb.active
+    ws.title = "Score Sheet"
+
+    header_fill = PatternFill(start_color="1E3A8A", end_color="1E3A8A", fill_type="solid")
+    sub_fill = PatternFill(start_color="EFF6FF", end_color="EFF6FF", fill_type="solid")
+    zebra_fill = PatternFill(start_color="F8FAFC", end_color="F8FAFC", fill_type="solid")
+
+    title_font = Font(name="Calibri", size=14, bold=True, color="0F172A")
+    meta_font = Font(name="Calibri", size=10, bold=True, color="334155")
+    th_font = Font(name="Calibri", size=10, bold=True, color="FFFFFF")
+    sub_th_font = Font(name="Calibri", size=9, bold=True, color="1E3A8A")
+    cell_font = Font(name="Calibri", size=10, color="0F172A")
+    bold_font = Font(name="Calibri", size=10, bold=True, color="0F172A")
+
+    thin_side = Side(style="thin", color="CBD5E1")
+    border = Border(left=thin_side, right=thin_side, top=thin_side, bottom=thin_side)
+
+    total_cols = 4 + len(assessments) + 2  # S/N, Name, Adm No, Sex + Assessments + Total + Grade
+    last_col_letter = get_column_letter(total_cols)
+
+    # Title & Metadata Rows
+    ws.merge_cells(f"A1:{last_col_letter}1")
+    ws["A1"] = f"{result_sheet.teacher_subject.subject.name.upper()} — SUBJECT SCORE SHEET"
+    ws["A1"].font = title_font
+    ws["A1"].alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[1].height = 24
+
+    ws.merge_cells(f"A2:{last_col_letter}2")
+    ws["A2"] = (
+        f"Class: {result_sheet.teacher_subject.academic_class} | "
+        f"Arm: {result_sheet.teacher_subject.class_arm} | "
+        f"Session: {result_sheet.academic_session} | "
+        f"Term: {result_sheet.academic_term.name} | "
+        f"Teacher: {result_sheet.teacher_subject.teacher.user.get_full_name()}"
+    )
+    ws["A2"].font = meta_font
+    ws["A2"].alignment = Alignment(horizontal="center", vertical="center")
+    ws.row_dimensions[2].height = 18
+
+    # Table Header Rows (Row 4 & Row 5)
+    header_row = 4
+    sub_row = 5
+
+    fixed_headers = ["S/N", "Student Name", "Admission No.", "Sex"]
+    for idx, label in enumerate(fixed_headers, start=1):
+        ws.merge_cells(start_row=header_row, start_column=idx, end_row=sub_row, end_column=idx)
+        cell = ws.cell(row=header_row, column=idx, value=label)
+        cell.font = th_font
+        cell.fill = header_fill
+        cell.alignment = Alignment(horizontal="center", vertical="center")
+        ws.cell(row=sub_row, column=idx).fill = header_fill
+
+    for i, asm in enumerate(assessments):
+        col = 5 + i
+        top_cell = ws.cell(row=header_row, column=col, value=asm.name.upper())
+        top_cell.font = th_font
+        top_cell.fill = header_fill
+        top_cell.alignment = Alignment(horizontal="center", vertical="center")
+
+        max_cell = ws.cell(row=sub_row, column=col, value=f"/ {asm.score}")
+        max_cell.font = sub_th_font
+        max_cell.fill = sub_fill
+        max_cell.alignment = Alignment(horizontal="center", vertical="center")
+
+    total_col = 5 + len(assessments)
+    grade_col = total_col + 1
+
+    for col, label in [(total_col, "Total (/100)"), (grade_col, "Grade")]:
+        ws.merge_cells(start_row=header_row, start_column=col, end_row=sub_row, end_column=col)
+        c = ws.cell(row=header_row, column=col, value=label)
+        c.font = th_font
+        c.fill = header_fill
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        ws.cell(row=sub_row, column=col).fill = header_fill
+
+    for r in (header_row, sub_row):
+        for c in range(1, total_cols + 1):
+            ws.cell(row=r, column=c).border = border
+
+    # Student Data Rows
+    start_data_row = 6
+    first_asm_letter = get_column_letter(5)
+    last_asm_letter = get_column_letter(4 + len(assessments)) if assessments else first_asm_letter
+    total_col_letter = get_column_letter(total_col)
+
+    for idx, ss in enumerate(student_subjects, start=1):
+        r = start_data_row + idx - 1
+        student = ss.student
+
+        ws.cell(row=r, column=1, value=idx).alignment = Alignment(horizontal="center")
+        ws.cell(row=r, column=2, value=student.user.get_full_name()).font = bold_font
+        ws.cell(row=r, column=3, value=student.registration_number).alignment = Alignment(horizontal="center")
+        ws.cell(row=r, column=4, value=student.get_gender_display()).alignment = Alignment(horizontal="center")
+
+        for i, asm in enumerate(assessments):
+            col = 5 + i
+            val = score_map.get((ss.pk, asm.pk))
+            score_cell = ws.cell(row=r, column=col, value=float(val) if val is not None else None)
+            score_cell.alignment = Alignment(horizontal="center")
+            score_cell.number_format = "0.00"
+
+        total_cell = ws.cell(
+            row=r,
+            column=total_col,
+            value=f"=SUM({first_asm_letter}{r}:{last_asm_letter}{r})" if assessments else 0,
+        )
+        total_cell.font = bold_font
+        total_cell.alignment = Alignment(horizontal="center")
+        total_cell.number_format = "0.00"
+
+        grade_formula = (
+            f'=IF({total_col_letter}{r}>=70,"A",'
+            f'IF({total_col_letter}{r}>=60,"B",'
+            f'IF({total_col_letter}{r}>=50,"C",'
+            f'IF({total_col_letter}{r}>=45,"D",'
+            f'IF({total_col_letter}{r}>=40,"E","F")))))'
+        )
+        grade_cell = ws.cell(row=r, column=grade_col, value=grade_formula)
+        grade_cell.font = bold_font
+        grade_cell.alignment = Alignment(horizontal="center")
+
+        for c in range(1, total_cols + 1):
+            cell = ws.cell(row=r, column=c)
+            if c not in (2, total_col, grade_col):
+                cell.font = cell_font
+            cell.border = border
+            if idx % 2 == 0:
+                cell.fill = zebra_fill
+
+    # Column widths
+    col_widths = {1: 6, 2: 30, 3: 18, 4: 10}
+    for i in range(len(assessments)):
+        col_widths[5 + i] = 15
+    col_widths[total_col] = 13
+    col_widths[grade_col] = 9
+
+    for col_idx, width in col_widths.items():
+        ws.column_dimensions[get_column_letter(col_idx)].width = width
+
+    filename = (
+        f"{slugify(result_sheet.teacher_subject.subject.name)}_"
+        f"{slugify(result_sheet.teacher_subject.class_arm.name)}_"
+        f"{slugify(result_sheet.academic_term.name)}_ScoreSheet.xlsx"
+    )
+    response = HttpResponse(
+        content_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    )
+    response["Content-Disposition"] = f'attachment; filename="{filename}"'
+    wb.save(response)
+    return response
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 @role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN])

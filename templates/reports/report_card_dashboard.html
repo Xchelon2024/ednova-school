@@ -1,5 +1,7 @@
-{% extends "base.html" %} {% block title %}Report Cards Dashboard - {{
-session.name }} ({{ term.name }}){% endblock %} {% block content %}
+{% extends "base.html" %}
+{% block title %}Report Cards Dashboard - {{ session.name }} ({{ term.name }}){% endblock %}
+
+{% block content %}
 <div class="container-fluid py-4">
   <!-- Page Header & Title -->
   <div class="d-flex justify-content-between align-items-center mb-4">
@@ -53,7 +55,7 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
         {% for group in class_data %}
         <li class="nav-item" role="presentation">
           <button
-            class="nav-link {% if forloop.first %}active{% endif %} text-nowrap fw-semibold"
+            class="nav-link {% if request.GET.arm == group.class_arm.id|stringformat:'s' or not request.GET.arm and forloop.first %}active{% endif %} text-nowrap fw-semibold"
             id="tab-arm-{{ group.class_arm.id }}"
             data-bs-toggle="tab"
             data-bs-target="#pane-arm-{{ group.class_arm.id }}"
@@ -61,9 +63,7 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
             role="tab"
           >
             {{ group.class_arm.academic_class.name }} {{ group.class_arm.name }}
-            <span class="badge bg-secondary ms-1"
-              >{{ group.student_count }}</span
-            >
+            <span class="badge bg-secondary ms-1">{{ group.student_count }}</span>
           </button>
         </li>
         {% empty %}
@@ -75,31 +75,48 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
     </div>
 
     <div class="card-body">
-      <!-- Tab Contents -->
       <div class="tab-content" id="classArmTabsContent">
         {% for group in class_data %}
         <div
-          class="tab-pane fade {% if forloop.first %}show active{% endif %}"
+          class="tab-pane fade {% if request.GET.arm == group.class_arm.id|stringformat:'s' or not request.GET.arm and forloop.first %}show active{% endif %}"
           id="pane-arm-{{ group.class_arm.id }}"
           role="tabpanel"
           aria-labelledby="tab-arm-{{ group.class_arm.id }}"
         >
-          <!-- CLASS ARM HEADER & BULK DOWNLOAD BUTTON -->
-          <div class="d-flex justify-content-between align-items-center mb-3">
+          <!-- CLASS ARM HEADER & BULK ACTION BUTTONS -->
+          <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
             <h6 class="fw-bold text-secondary mb-0">
-              {{ group.class_arm.academic_class.name }} {{ group.class_arm.name  }}
-              <span class="text-muted fw-normal"
-                >({{ group.student_count }} Students)</span
-              >
+              {{ group.class_arm.academic_class.name }} {{ group.class_arm.name }}
+              <span class="text-muted fw-normal">({{ group.student_count }} Students)</span>
             </h6>
 
             {% if group.students %}
-            <a
-              href="{% url 'reports:bulk_class_report_pdf' group.class_arm.id session.id term.id %}"
-              class="btn btn-sm btn-success"
-            >
-              <i class="fas fa-file-pdf me-1"></i> Download Bulk Class PDF
-            </a>
+            <div class="d-flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-success"
+                data-bs-toggle="modal"
+                data-bs-target="#bulkAllowModal{{ group.class_arm.id }}"
+              >
+                <i class="fas fa-lock-open me-1"></i> Bulk Allow
+              </button>
+
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-danger"
+                data-bs-toggle="modal"
+                data-bs-target="#bulkRestrictModal{{ group.class_arm.id }}"
+              >
+                <i class="fas fa-ban me-1"></i> Bulk Restrict
+              </button>
+
+              <a
+                href="{% url 'reports:bulk_class_report_pdf' group.class_arm.id session.id term.id %}"
+                class="btn btn-sm btn-success"
+              >
+                <i class="fas fa-file-pdf me-1"></i> Download Bulk Class PDF
+              </a>
+            </div>
             {% endif %}
           </div>
 
@@ -107,6 +124,14 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
             <table class="table table-hover align-middle">
               <thead class="table-light">
                 <tr>
+                  <th width="36" class="text-center">
+                    <input
+                      type="checkbox"
+                      class="form-check-input select-all-arm"
+                      data-arm-id="{{ group.class_arm.id }}"
+                      title="Select all in {{ group.class_arm.name }}"
+                    />
+                  </th>
                   <th>#</th>
                   <th>Student</th>
                   <th>Reg No</th>
@@ -121,6 +146,13 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
               <tbody>
                 {% for row in group.students %}
                 <tr>
+                  <td class="text-center">
+                    <input
+                      type="checkbox"
+                      class="form-check-input arm-student-checkbox arm-checkbox-{{ group.class_arm.id }}"
+                      value="{{ row.student.id }}"
+                    />
+                  </td>
                   <td>{{ forloop.counter }}</td>
                   <td>
                     <div class="fw-bold">{{ row.student.full_name }}</div>
@@ -128,9 +160,7 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
                   <td><code>{{ row.student.registration_number }}</code></td>
                   <td>&#8358;{{ row.total_billed|floatformat:2 }}</td>
                   <td>&#8358;{{ row.total_paid|floatformat:2 }}</td>
-                  <td
-                    class="{% if row.balance > 0 %}text-danger fw-bold{% else %}text-muted{% endif %}"
-                  >
+                  <td class="{% if row.balance > 0 %}text-danger fw-bold{% else %}text-muted{% endif %}">
                     &#8358;{{ row.balance|floatformat:2 }}
                   </td>
                   <td>
@@ -144,10 +174,9 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
                       <i class="fas fa-lock me-1"></i> Restricted
                     </span>
                     {% if row.access_reason %}
-                    <small class="d-block text-muted mt-1"
-                      >{{ row.access_reason }}</small
-                    >
-                    {% endif %} {% else %}
+                    <small class="d-block text-muted mt-1">{{ row.access_reason }}</small>
+                    {% endif %}
+                    {% else %}
                     <span class="badge bg-success">
                       <i class="fas fa-unlock me-1"></i> Allowed
                     </span>
@@ -155,7 +184,6 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
                   </td>
                   <td class="text-center">
                     <div class="btn-group btn-group-sm">
-                      <!-- View Report Card Button -->
                       <a
                         href="{% url 'reports:student_report' row.student.id %}"
                         class="btn btn-outline-primary"
@@ -164,7 +192,6 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
                         <i class="fas fa-eye"></i> View
                       </a>
 
-                      <!-- Restrict/Allow Access Toggle Button -->
                       {% if row.access_blocked %}
                       <button
                         type="button"
@@ -188,7 +215,7 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
                       {% endif %}
                     </div>
 
-                    <!-- Access Control Modal -->
+                    <!-- Individual Access Control Modal -->
                     <div
                       class="modal fade text-start"
                       id="accessModal{{ row.student.id }}"
@@ -202,51 +229,30 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
                             action="{% url 'reports:toggle_result_access' row.student.id %}"
                           >
                             {% csrf_token %}
-
                             <div class="modal-header">
                               <h5 class="modal-title fw-bold">
-                                {% if row.access_blocked %} Restore Access - {{
-                                row.student.full_name }} {% else %} Restrict
-                                Access - {{ row.student.full_name }} {% endif %}
+                                {% if row.access_blocked %}
+                                  Restore Access - {{ row.student.full_name }}
+                                {% else %}
+                                  Restrict Access - {{ row.student.full_name }}
+                                {% endif %}
                               </h5>
-                              <button
-                                type="button"
-                                class="btn-close"
-                                data-bs-dismiss="modal"
-                                aria-label="Close"
-                              ></button>
+                              <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                             </div>
-
                             <div class="modal-body">
                               {% if row.access_blocked %}
-                              <input
-                                type="hidden"
-                                name="action"
-                                value="allow"
-                              />
+                              <input type="hidden" name="action" value="allow" />
                               <p>
-                                Are you sure you want to restore report card
-                                access for
+                                Are you sure you want to restore report card access for
                                 <strong>{{ row.student.full_name }}</strong>?
                               </p>
                               {% else %}
-                              <input
-                                type="hidden"
-                                name="action"
-                                value="block"
-                              />
+                              <input type="hidden" name="action" value="block" />
                               <p>
-                                Restricting access prevents this student or
-                                parent from viewing or downloading their
-                                terminal report card.
+                                Restricting access prevents this student or parent from viewing or downloading their terminal report card.
                               </p>
-
                               <div class="mb-3">
-                                <label
-                                  for="reason{{ row.student.id }}"
-                                  class="form-label fw-bold"
-                                  >Reason for Restriction</label
-                                >
+                                <label for="reason{{ row.student.id }}" class="form-label fw-bold">Reason for Restriction</label>
                                 <input
                                   type="text"
                                   name="reason"
@@ -258,24 +264,15 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
                               </div>
                               {% endif %}
                             </div>
-
                             <div class="modal-footer">
-                              <button
-                                type="button"
-                                class="btn btn-secondary"
-                                data-bs-dismiss="modal"
-                              >
-                                Cancel
-                              </button>
+                              <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
                               {% if row.access_blocked %}
                               <button type="submit" class="btn btn-success">
-                                <i class="fas fa-unlock me-1"></i> Confirm &
-                                Allow Access
+                                <i class="fas fa-unlock me-1"></i> Confirm & Allow Access
                               </button>
                               {% else %}
                               <button type="submit" class="btn btn-danger">
-                                <i class="fas fa-ban me-1"></i> Confirm &
-                                Restrict Access
+                                <i class="fas fa-ban me-1"></i> Confirm & Restrict Access
                               </button>
                               {% endif %}
                             </div>
@@ -283,12 +280,11 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
                         </div>
                       </div>
                     </div>
-                    <!-- End Modal -->
                   </td>
                 </tr>
                 {% empty %}
                 <tr>
-                  <td colspan="9" class="text-center text-muted py-4">
+                  <td colspan="10" class="text-center text-muted py-4">
                     No active students enrolled in this Class Arm.
                   </td>
                 </tr>
@@ -296,6 +292,106 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
               </tbody>
             </table>
           </div>
+
+          <!-- BULK RESTRICT MODAL FOR THIS CLASS ARM -->
+          <div class="modal fade" id="bulkRestrictModal{{ group.class_arm.id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+              <div class="modal-content">
+                <form
+                  method="POST"
+                  action="{% url 'reports:bulk_toggle_result_access' group.class_arm.id %}"
+                  class="bulk-access-form"
+                  data-arm-id="{{ group.class_arm.id }}"
+                >
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="block" />
+                  <div class="bulk-hidden-students"></div>
+
+                  <div class="modal-header">
+                    <h5 class="modal-title fw-bold text-danger">
+                      <i class="fas fa-ban me-1"></i> Bulk Restrict - {{ group.class_arm.academic_class.name }} {{ group.class_arm.name }}
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                  </div>
+
+                  <div class="modal-body">
+                    <div class="mb-3">
+                      <label class="form-label fw-bold">Target Students</label>
+                      <select name="scope" class="form-select">
+                        <option value="owing">Unpaid & Partial Payment Students Only</option>
+                        <option value="all">All Students in {{ group.class_arm.name }} ({{ group.student_count }})</option>
+                        <option value="selected">Only Checked Students in Table</option>
+                      </select>
+                    </div>
+
+                    <div class="mb-3">
+                      <label class="form-label fw-bold">Reason for Restriction</label>
+                      <input
+                        type="text"
+                        name="reason"
+                        class="form-control"
+                        value="Outstanding school fees."
+                        placeholder="Outstanding school fees."
+                      />
+                    </div>
+                  </div>
+
+                  <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-danger">
+                      <i class="fas fa-ban me-1"></i> Confirm Bulk Restrict
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
+          <!-- BULK ALLOW MODAL FOR THIS CLASS ARM -->
+          <div class="modal fade" id="bulkAllowModal{{ group.class_arm.id }}" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+              <div class="modal-content">
+                <form
+                  method="POST"
+                  action="{% url 'reports:bulk_toggle_result_access' group.class_arm.id %}"
+                  class="bulk-access-form"
+                  data-arm-id="{{ group.class_arm.id }}"
+                >
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="allow" />
+                  <div class="bulk-hidden-students"></div>
+
+                  <div class="modal-header">
+                    <h5 class="modal-title fw-bold text-success">
+                      <i class="fas fa-lock-open me-1"></i> Bulk Allow - {{ group.class_arm.academic_class.name }} {{ group.class_arm.name }}
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                  </div>
+
+                  <div class="modal-body">
+                    <div class="mb-3">
+                      <label class="form-label fw-bold">Target Students</label>
+                      <select name="scope" class="form-select">
+                        <option value="all">All Students in {{ group.class_arm.name }} ({{ group.student_count }})</option>
+                        <option value="selected">Only Checked Students in Table</option>
+                      </select>
+                    </div>
+                    <p class="text-muted small mb-0">
+                      Restored students and their parents will immediately be able to view and download their terminal report card.
+                    </p>
+                  </div>
+
+                  <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-success">
+                      <i class="fas fa-unlock me-1"></i> Confirm Bulk Allow
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+
         </div>
         {% empty %}
         <div class="text-center text-muted py-5">
@@ -306,4 +402,34 @@ session.name }} ({{ term.name }}){% endblock %} {% block content %}
     </div>
   </div>
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  // Select-all toggle per class arm
+  document.querySelectorAll(".select-all-arm").forEach(function (masterCb) {
+    masterCb.addEventListener("change", function () {
+      const armId = this.dataset.armId;
+      document.querySelectorAll(".arm-checkbox-" + armId).forEach(function (cb) {
+        cb.checked = masterCb.checked;
+      });
+    });
+  });
+
+  // Inject checked student IDs into the modal form right before submission
+  document.querySelectorAll(".bulk-access-form").forEach(function (form) {
+    form.addEventListener("submit", function () {
+      const armId = this.dataset.armId;
+      const container = this.querySelector(".bulk-hidden-students");
+      container.innerHTML = "";
+      document.querySelectorAll(".arm-checkbox-" + armId + ":checked").forEach(function (cb) {
+        const input = document.createElement("input");
+        input.type = "hidden";
+        input.name = "student_ids";
+        input.value = cb.value;
+        container.appendChild(input);
+      });
+    });
+  });
+});
+</script>
 {% endblock %}

@@ -194,6 +194,85 @@ def toggle_result_access(request, student_id):
 
     return redirect("reports:report_card_dashboard")
 
+from django.db import transaction
+from django.urls import reverse
+
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
+@require_POST
+def bulk_toggle_result_access(request, class_arm_id):
+    class_arm = get_object_or_404(
+        ClassArm.objects.select_related("academic_class"), pk=class_arm_id
+    )
+    action = request.POST.get("action")  # "block" or "allow"
+    scope = request.POST.get("scope", "all")  # "all", "owing", or "selected"
+    reason = request.POST.get("reason", "").strip() or "Outstanding school fees."
+
+    students_qs = Student.objects.filter(class_arm=class_arm, active=True)
+
+    if scope == "selected":
+        selected_ids = [
+            int(sid) for sid in request.POST.getlist("student_ids") if sid.isdigit()
+        ]
+        if not selected_ids:
+            messages.warning(request, "No students were selected.")
+            return redirect(f"{reverse('reports:report_card_dashboard')}?arm={class_arm.id}")
+        students_qs = students_qs.filter(pk__in=selected_ids)
+
+    elif scope == "owing":
+        session = (
+            AcademicSession.objects.filter(is_current=True).first()
+            or AcademicSession.objects.filter(is_active=True).first()
+            or AcademicSession.objects.last()
+        )
+        term = (
+            AcademicTerm.objects.filter(academic_session=session, is_current=True).first()
+            or AcademicTerm.objects.filter(academic_session=session, is_active=True).first()
+            or AcademicTerm.objects.filter(academic_session=session).last()
+        )
+        owing_ids = []
+        for student in students_qs:
+            invoices = Invoice.objects.filter(
+                student=student,
+                fee_structure__academic_session=session,
+                fee_structure__academic_term=term,
+            )
+            total_billed = sum(inv.total_amount for inv in invoices)
+            total_paid = sum(inv.amount_paid for inv in invoices)
+            if total_billed <= 0 or total_paid < total_billed:
+                owing_ids.append(student.id)
+        students_qs = students_qs.filter(pk__in=owing_ids)
+
+    target_students = list(students_qs)
+    if not target_students:
+        messages.info(
+            request,
+            f"No matching students found in {class_arm.academic_class.name} {class_arm.name}.",
+        )
+        return redirect(f"{reverse('reports:report_card_dashboard')}?arm={class_arm.id}")
+
+    with transaction.atomic():
+        for student in target_students:
+            control, _ = ResultAccessControl.objects.get_or_create(student=student)
+            if action == "block":
+                control.blocked = True
+                control.reason = reason
+            elif action == "allow":
+                control.blocked = False
+                control.reason = ""
+            control.save()
+
+    verb = "restricted" if action == "block" else "restored"
+    messages.success(
+        request,
+        f"Result access {verb} for {len(target_students)} student(s) in "
+        f"{class_arm.academic_class.name} {class_arm.name}.",
+    )
+    return redirect(f"{reverse('reports:report_card_dashboard')}?arm={class_arm.id}")
+
+
+
+    
+
 
 # =============================================================================
 # INDIVIDUAL STUDENT REPORT CARD VIEW
