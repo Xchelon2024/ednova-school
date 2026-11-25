@@ -22,6 +22,14 @@ from .forms import StaffAdmissionForm, StaffUpdateForm
 from .models import ClassTeacher, Staff, TeacherSubject
 from .services import StaffAdmissionService
 
+from collections import defaultdict
+from django.contrib import messages
+from django.db import transaction
+
+
+
+
+
 
 # -----------------------------------------------------------------------------
 # STAFF ADMINISTRATION (ADMIN ONLY)
@@ -107,72 +115,134 @@ def staff_update(request, pk):
     return render(request, "staff/update.html", {"form": form, "staff": staff})
 
 
+
+
+
+
+
+
+
+
 @role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def assign_subjects(request, pk):
     teacher = get_object_or_404(Staff, pk=pk)
 
+    # 1. Pre-load ClassSubjects and group ClassArms by academic_class_id
+    class_subjects = (
+        ClassSubject.objects.select_related("academic_class", "subject")
+        .filter(active=True)
+        .order_by("academic_class__name", "subject__name")
+    )
+
+    arms_by_class = defaultdict(list)
+    for arm in ClassArm.objects.select_related("academic_class").order_by("name"):
+        arms_by_class[arm.academic_class_id].append(arm)
+
+    # Map valid composite keys "cs_id:arm_id" -> (ClassSubject, ClassArm)
+    valid_slots = {}
+    for cs in class_subjects:
+        for arm in arms_by_class.get(cs.academic_class_id, []):
+            key = f"{cs.id}:{arm.id}"
+            valid_slots[key] = (cs, arm)
+
     if request.method == "POST":
-        academic_class = get_object_or_404(
-            AcademicClass, pk=request.POST.get("academic_class")
-        )
-        class_arm = get_object_or_404(
-            ClassArm, pk=request.POST.get("class_arm")
-        )
-        subject_ids = request.POST.getlist("subjects")
+        # Deduplicate submitted "cs_id:arm_id" keys
+        submitted_keys = {
+            k.strip() for k in request.POST.getlist("slot_keys") if k.strip() in valid_slots
+        }
+
+        selected_triples = set()
+        for key in submitted_keys:
+            cs, arm = valid_slots[key]
+            selected_triples.add((cs.academic_class_id, arm.id, cs.subject_id))
+
+        reassigned_notes = []
 
         with transaction.atomic():
-            # 1. If this teacher is already assigned to ANY other class, deactivate or remove that old assignment first
-            ClassTeacher.objects.filter(teacher=teacher).update(active=False)
+            # 1. Remove any assignments this teacher previously held that are now unchecked
+            existing_for_teacher = TeacherSubject.objects.filter(teacher=teacher)
+            for ts in existing_for_teacher:
+                triple = (ts.academic_class_id, ts.class_arm_id, ts.subject_id)
+                if triple not in selected_triples:
+                    ts.delete()
 
-            # 2. Deactivate any existing active teacher for this target class arm
-            ClassTeacher.objects.filter(class_arm=class_arm, active=True).update(active=False)
+            # 2. Assign or transfer ownership for every checked slot
+            for key in submitted_keys:
+                cs, arm = valid_slots[key]
 
-            # 3. Now safely create or update the assignment using the teacher as the unique identifier
-            ClassTeacher.objects.update_or_create(
-                teacher=teacher,
-                defaults={"class_arm": class_arm, "active": True},
-            )
-       
-            # Remove this teacher's previous assignments for this arm
-            TeacherSubject.objects.filter(
-                teacher=teacher, class_arm=class_arm
-            ).delete()
-
-            # Assign selected subjects to this teacher
-            new_assignments = [
-                TeacherSubject(
-                    teacher=teacher,
-                    academic_class=academic_class,
-                    class_arm=class_arm,
-                    subject_id=sub_id,
+                existing_slot = (
+                    TeacherSubject.objects.select_related("teacher__user", "subject", "class_arm")
+                    .filter(
+                        academic_class=cs.academic_class,
+                        class_arm=arm,
+                        subject=cs.subject,
+                    )
+                    .first()
                 )
-                for sub_id in subject_ids
-            ]
-            TeacherSubject.objects.bulk_create(new_assignments)
 
-        messages.success(
-            request, f"Subject assignments updated for {teacher.full_name}."
+                if existing_slot and existing_slot.teacher_id != teacher.id:
+                    reassigned_notes.append(
+                        f"{cs.subject.name} ({arm.name}) from {existing_slot.teacher.user.get_full_name()}"
+                    )
+
+                TeacherSubject.objects.update_or_create(
+                    academic_class=cs.academic_class,
+                    class_arm=arm,
+                    subject=cs.subject,
+                    defaults={
+                        "teacher": teacher,
+                        "active": True,
+                    },
+                )
+
+        if reassigned_notes:
+            messages.warning(
+                request,
+                f"Assignments saved. Reassigned: {', '.join(reassigned_notes)}.",
+            )
+        else:
+            messages.success(
+                request,
+                f"Successfully updated subject assignments for {teacher.user.get_full_name()}.",
+            )
+
+        return redirect("staff:list")
+
+    # --- GET REQUEST: Build flat rows with current assignment status ---
+    all_assignments = TeacherSubject.objects.select_related("teacher__user").all()
+    assignment_lookup = {
+        (ts.academic_class_id, ts.class_arm_id, ts.subject_id): ts
+        for ts in all_assignments
+    }
+
+    assignment_rows = []
+    for key, (cs, arm) in valid_slots.items():
+        current_ts = assignment_lookup.get((cs.academic_class_id, arm.id, cs.subject_id))
+        is_assigned_to_this_teacher = (
+            current_ts is not None and current_ts.teacher_id == teacher.id
         )
-        return redirect("staff:detail", pk=teacher.pk)
+        other_teacher_name = (
+            current_ts.teacher.user.get_full_name()
+            if current_ts and current_ts.teacher_id != teacher.id
+            else None
+        )
+
+        assignment_rows.append(
+            {
+                "key": key,
+                "subject": cs.subject,
+                "academic_class": cs.academic_class,
+                "class_arm": arm,
+                "is_checked": is_assigned_to_this_teacher,
+                "other_teacher_name": other_teacher_name,
+            }
+        )
 
     context = {
         "teacher": teacher,
-        "classes": AcademicClass.objects.all(),
-        "arms": ClassArm.objects.all(),
-        "subjects": ClassSubject.objects.select_related(
-            "subject", "academic_class"
-        ),
-        "assignments": TeacherSubject.objects.filter(
-            teacher=teacher
-        ).select_related("academic_class", "class_arm", "subject"),
+        "assignment_rows": assignment_rows,
     }
-
     return render(request, "staff/assign_subjects.html", context)
-
-
-
-
-
 
 
 @role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
