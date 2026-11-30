@@ -245,6 +245,19 @@ def assign_subjects(request, pk):
     return render(request, "staff/assign_subjects.html", context)
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
 @role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def assign_class_teacher(request):
     if request.method == "POST":
@@ -255,18 +268,16 @@ def assign_class_teacher(request):
         class_arm = get_object_or_404(ClassArm, pk=class_arm_id)
 
         with transaction.atomic():
-            # 1. Optional: If you want a class arm to only have one active teacher,
-            # deactivate any other teacher currently assigned to this class arm.
-            ClassTeacher.objects.filter(
-                class_arm=class_arm, active=True
-            ).exclude(teacher=teacher).update(active=False)
+            # Remove any existing assignment holding this class_arm (since class_arm_id is UNIQUE in DB)
+            ClassTeacher.objects.filter(class_arm=class_arm).exclude(teacher=teacher).delete()
 
-            # 2. CORRECT: Look up by 'teacher' so Django updates their existing 
-            # record in-place instead of attempting to insert a duplicate teacher_id row.
+            # Assign the class_arm to this teacher (updating if they already have a row, or creating one)
             ClassTeacher.objects.update_or_create(
-                teacher=teacher,  # <--- THIS MUST BE THE LOOKUP KEY
-                defaults={"class_arm": class_arm, "active": True},  # <--- CLASS_ARM GOES HERE
+                teacher=teacher,
+                defaults={"class_arm": class_arm, "active": True},
             )
+
+       
 
         messages.success(
             request,
