@@ -60,6 +60,7 @@ INSTALLED_APPS = [
     "apps.announcements",
     "apps.attendance",
     'apps.promotions',
+    'apps.communications',
 ]
 
 MIDDLEWARE = [
@@ -88,6 +89,9 @@ TEMPLATES = [
                 'django.contrib.messages.context_processors.messages',
                 'apps.staff.context_processors.teacher_assignment_context',
                 'core.context_processors.school_info',
+                'apps.communications.context_processors.unread_messages_count',
+
+
             ],
         },
     },

@@ -519,33 +519,7 @@ document.addEventListener(
     "DOMContentLoaded",
     function () {
 
-        const table =
-            new DataTable(
-                "#resultsTable",
-                {
-                    pageLength: 10,
-
-                    lengthMenu: [
-                        [10, 25, 50, -1],
-                        [10, 25, 50, "All"]
-                    ],
-
-                    columnDefs: [
-
-                        {
-                            orderable:false,
-                            targets:[
-                                0,
-                                7,
-                                8
-                            ]
-                        }
-
-                    ]
-
-                }
-            );
-
+        
 
         /*
         ----------------------------------------

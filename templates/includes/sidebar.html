@@ -216,6 +216,26 @@
 
         {% endif %}
 
+
+
+
+
+
+{% if request.user.role == 'ADMIN' or request.user.role == 'SUPER_ADMIN' or request.user.role == 'STUDENT' %}
+<li class="nav-item {% if request.resolver_match.app_name == 'communications' %}active{% endif %}">
+  <a href="{% url 'communications:inbox' %}">
+    <i class="fas fa-envelope"></i>
+    <p>
+      Messages
+      {% if unread_messages_count > 0 %}
+        <span class="badge bg-danger ms-1">{{ unread_messages_count }}</span>
+      {% endif %}
+    </p>
+  </a>
+</li>
+{% endif %}
+
+
         <!-- Logout Action -->
         <li class="nav-item mt-3">
           <form id="sidebar-logout-form" action="{% url 'accounts:logout' %}" method="post" class="d-none">

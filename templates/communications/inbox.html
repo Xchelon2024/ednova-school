@@ -1,0 +1,246 @@
+{% extends "base.html" %}
+{% block title %}Messages &amp; Communications{% endblock %}
+
+{% block content %}
+<div class="container-fluid py-4">
+  <!-- Header -->
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+      <h3 class="fw-bold mb-1">
+        <i class="fas fa-envelope-open-text text-primary me-2"></i>Messages
+        {% if unread_count > 0 %}
+          <span class="badge bg-danger ms-1">{{ unread_count }} Unread</span>
+        {% endif %}
+      </h3>
+      <p class="text-muted mb-0">
+        {% if request.user.role == "STUDENT" %}
+          Communicate directly with school administration regarding fees, results, or general inquiries.
+        {% else %}
+          Manage student inquiries and send official notices to individual students or entire class arms.
+        {% endif %}
+      </p>
+    </div>
+
+    <button
+      type="button"
+      class="btn btn-primary"
+      data-bs-toggle="modal"
+      data-bs-target="#newMessageModal"
+    >
+      <i class="fas fa-pen me-1"></i>
+      {% if request.user.role == "STUDENT" %}New Inquiry{% else %}New Message / Notice{% endif %}
+    </button>
+  </div>
+
+  <!-- Filter & Search Bar -->
+  <div class="card border-0 shadow-sm mb-3">
+    <div class="card-body py-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+      <div class="btn-group btn-group-sm" role="group">
+        <a href="?filter=all" class="btn {% if status_filter == 'all' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+          All
+        </a>
+        <a href="?filter=unread" class="btn {% if status_filter == 'unread' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+          Unread
+        </a>
+        <a href="?filter=open" class="btn {% if status_filter == 'open' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+          Open
+        </a>
+        {% if request.user.role != "STUDENT" %}
+        <a href="?filter=closed" class="btn {% if status_filter == 'closed' %}btn-primary{% else %}btn-outline-secondary{% endif %}">
+          Closed
+        </a>
+        {% endif %}
+      </div>
+
+      {% if request.user.role != "STUDENT" %}
+      <form method="get" class="d-flex gap-2" style="max-width: 320px; width: 100%;">
+        <input type="hidden" name="filter" value="{{ status_filter }}" />
+        <input
+          type="text"
+          name="q"
+          value="{{ search_query }}"
+          class="form-control form-control-sm"
+          placeholder="Search student, reg no, subject..."
+        />
+        <button type="submit" class="btn btn-sm btn-outline-primary">
+          <i class="fas fa-search"></i>
+        </button>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Thread List -->
+  <div class="card border-0 shadow-sm">
+    <div class="list-group list-group-flush">
+      {% for thread in threads %}
+        {% if request.user.role == "STUDENT" %}
+          {% with is_unread=thread.is_read_by_student|yesno:"0,1" %}
+          <a
+            href="{% url 'communications:thread_detail' thread.id %}"
+            class="list-group-item list-group-item-action py-3 {% if not thread.is_read_by_student %}bg-light border-start border-4 border-primary{% endif %}"
+          >
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <div class="d-flex align-items-center gap-2 mb-1">
+                  {% if not thread.is_read_by_student %}
+                    <span class="badge bg-primary">New Reply</span>
+                  {% endif %}
+                  <span class="badge bg-secondary">{{ thread.get_category_display }}</span>
+                  {% if thread.is_closed %}
+                    <span class="badge bg-dark">Closed</span>
+                  {% endif %}
+                  <strong class="text-dark">{{ thread.subject }}</strong>
+                </div>
+                <small class="text-muted">
+                  Last updated {{ thread.updated_at|timesince }} ago
+                </small>
+              </div>
+              <i class="fas fa-chevron-right text-muted mt-1"></i>
+            </div>
+          </a>
+          {% endwith %}
+        {% else %}
+          <a
+            href="{% url 'communications:thread_detail' thread.id %}"
+            class="list-group-item list-group-item-action py-3 {% if not thread.is_read_by_admin %}bg-light border-start border-4 border-primary{% endif %}"
+          >
+            <div class="d-flex justify-content-between align-items-start">
+              <div>
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                  {% if not thread.is_read_by_admin %}
+                    <span class="badge bg-danger">Unread</span>
+                  {% endif %}
+                  <span class="badge bg-info text-dark">{{ thread.get_category_display }}</span>
+                  {% if thread.is_closed %}
+                    <span class="badge bg-secondary">Closed</span>
+                  {% endif %}
+                  <strong class="text-dark">{{ thread.subject }}</strong>
+                </div>
+                <div class="small text-muted">
+                  <strong>{{ thread.student.user.get_full_name }}</strong>
+                  ({{ thread.student.registration_number }}) &bull;
+                  {{ thread.student.class_arm.academic_class.name }} {{ thread.student.class_arm.name }}
+                </div>
+              </div>
+              <small class="text-muted text-nowrap ms-2">{{ thread.updated_at|timesince }} ago</small>
+            </div>
+          </a>
+        {% endif %}
+      {% empty %}
+        <div class="text-center text-muted py-5">
+          <i class="fas fa-inbox fa-2x mb-2 d-block"></i>
+          No messages found.
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<!-- New Message Modal -->
+<div class="modal fade" id="newMessageModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content">
+      <form method="post" action="{% url 'communications:create_thread' %}">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h5 class="modal-title fw-bold">
+            {% if request.user.role == "STUDENT" %}Send Message to Admin{% else %}Compose Message / Notice{% endif %}
+          </h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+        </div>
+
+        <div class="modal-body">
+          {% if request.user.role != "STUDENT" %}
+          <div class="mb-3">
+            <label class="form-label fw-bold">Recipient Type</label>
+            <select name="target_type" id="targetTypeSelect" class="form-select">
+              <option value="student">Individual Student</option>
+              <option value="class_arm">Entire Class Arm (Broadcast Notice)</option>
+            </select>
+          </div>
+
+          <div class="mb-3" id="studentTargetGroup">
+            <label class="form-label fw-bold">Select Student</label>
+            <select name="student_id" class="form-select">
+              {% for st in students %}
+                <option value="{{ st.id }}">
+                  {{ st.user.get_full_name }} ({{ st.registration_number }}) — {{ st.class_arm.academic_class.name }} {{ st.class_arm.name }}
+                </option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="mb-3 d-none" id="classArmTargetGroup">
+            <label class="form-label fw-bold">Select Class Arm</label>
+            <select name="class_arm_id" class="form-select">
+              {% for arm in class_arms %}
+                <option value="{{ arm.id }}">{{ arm.academic_class.name }} {{ arm.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          {% endif %}
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Category</label>
+            <select name="category" class="form-select">
+              {% for val, label in categories %}
+                <option value="{{ val }}">{{ label }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Subject</label>
+            <input
+              type="text"
+              name="subject"
+              class="form-control"
+              placeholder="e.g., First Term Fee Balance Inquiry"
+              required
+            />
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-bold">Message</label>
+            <textarea
+              name="body"
+              rows="4"
+              class="form-control"
+              placeholder="Write your message here..."
+              required
+            ></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">
+            <i class="fas fa-paper-plane me-1"></i> Send Message
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{% if request.user.role != "STUDENT" %}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  const targetSelect = document.getElementById("targetTypeSelect");
+  const studentGroup = document.getElementById("studentTargetGroup");
+  const armGroup = document.getElementById("classArmTargetGroup");
+
+  targetSelect.addEventListener("change", function () {
+    if (this.value === "class_arm") {
+      studentGroup.classList.add("d-none");
+      armGroup.classList.remove("d-none");
+    } else {
+      armGroup.classList.add("d-none");
+      studentGroup.classList.remove("d-none");
+    }
+  });
+});
+</script>
+{% endif %}
+{% endblock %}
