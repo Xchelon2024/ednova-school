@@ -1,0 +1,159 @@
+@import "tailwindcss";
+@import "@fontsource-variable/bricolage-grotesque/wdth.css";
+@import "@fontsource-variable/lexend";
+
+/*
+  EdNova design tokens.
+  The look comes from the classroom: a chalkboard-green sidebar, ruled exercise-book
+  paper with a red margin line, and a highlighter stroke for the active page.
+*/
+
+:root {
+  --paper: #f2f5fa;
+  --surface: #ffffff;
+  --ink: #17203a;
+  --muted: #5a6478;
+  --rule: #d5deee;
+  --board: #0f3b2e;
+  --board-deep: #0a2b21;
+  --chalk: #e9f2ed;
+  --chalk-muted: #9fbdae;
+  --mark: #ffe14d;
+  --mark-ink: #17203a;
+  --blue: #2740b8;
+  --margin: #e0484b;
+  --alert: #b42b2e;
+  --ok: #1d7f53;
+  --focus: #2740b8;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --paper: #0d1512;
+  --surface: #15201b;
+  --ink: #e9f0ec;
+  --muted: #93a59b;
+  --rule: #24332b;
+  --board: #0a2a20;
+  --board-deep: #071e17;
+  --chalk: #e9f2ed;
+  --chalk-muted: #8fae9f;
+  --blue: #93a6ff;
+  --margin: #ff7a7d;
+  --alert: #ff9496;
+  --ok: #5fd49b;
+  --focus: #ffe14d;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-surface: var(--surface);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-rule: var(--rule);
+  --color-board: var(--board);
+  --color-board-deep: var(--board-deep);
+  --color-chalk: var(--chalk);
+  --color-chalk-muted: var(--chalk-muted);
+  --color-mark: var(--mark);
+  --color-mark-ink: var(--mark-ink);
+  --color-blue: var(--blue);
+  --color-margin: var(--margin);
+  --color-alert: var(--alert);
+  --color-ok: var(--ok);
+  --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Lexend Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+@layer base {
+  html {
+    background: var(--paper);
+  }
+
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 0.9375rem;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-variation-settings: "wdth" 92;
+    letter-spacing: -0.015em;
+    line-height: 1.1;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* Highlighter stroke behind the active nav label. */
+.marker {
+  background: linear-gradient(
+    to bottom,
+    transparent 8%,
+    var(--mark) 8%,
+    var(--mark) 92%,
+    transparent 92%
+  );
+  color: var(--mark-ink);
+  padding: 0 0.4rem;
+  margin-left: -0.4rem;
+  border-radius: 3px;
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+}
+
+/* Exercise-book page: red margin line on the left. */
+.notebook {
+  position: relative;
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.notebook::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 2rem;
+  width: 2px;
+  background: var(--margin);
+  opacity: 0.7;
+}
+
+@media (min-width: 40rem) {
+  .notebook::before {
+    inset-inline-start: 3.25rem;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .drawer {
+    transition: transform 200ms ease-out, visibility 200ms;
+  }
+  .fade-in {
+    animation: fade-in 140ms ease-out;
+  }
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
+}

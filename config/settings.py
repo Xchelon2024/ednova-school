@@ -61,6 +61,7 @@ INSTALLED_APPS = [
     "apps.attendance",
     'apps.promotions',
     'apps.communications',
+    'django_vite',
 ]
 
 MIDDLEWARE = [
@@ -154,9 +155,19 @@ class LenientManifestStaticFilesStorage(CompressedStaticFilesStorage):
 STATIC_URL = '/static/'
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 
+
 STATICFILES_DIRS = [
     BASE_DIR / "static",
+    BASE_DIR / "frontend" / "dist",
 ]
+
+
+DJANGO_VITE = {
+    "default": {
+        "dev_mode": DEBUG,
+        "manifest_path": BASE_DIR / "frontend" / "dist" / "manifest.json",
+    }
+}
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"

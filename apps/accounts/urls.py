@@ -2,6 +2,7 @@
 
 from django.urls import path
 from apps.accounts import views
+from django.shortcuts import redirect
 
 app_name = "accounts"
 

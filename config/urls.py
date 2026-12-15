@@ -19,6 +19,12 @@ from django.urls import include, path
 from django.conf import settings
 from django.conf.urls.static import static
 
+from django.views.generic import TemplateView
+from django.contrib.auth.decorators import login_required
+
+from django.urls import re_path
+from django.views.generic import TemplateView
+
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("staff/", include("apps.staff.urls")),
@@ -35,6 +41,12 @@ urlpatterns = [
     
 
     path("core/", include("core.urls")),
+    path("react-test/", login_required(TemplateView.as_view(template_name="react_test.html"))),
+    re_path(r"^app/", TemplateView.as_view(template_name="app.html"), name="app"),
+    path("api/auth/", include("apps.accounts.api_urls")),
+    path("api/students/", include("apps.students.api_urls")),
+    path("api/attendance/", include("apps.attendance.api_urls")),
+
 ]
 
 if settings.DEBUG:

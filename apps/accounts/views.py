@@ -154,6 +154,8 @@ def change_password_view(request):
         form = PasswordChangeForm(user=request.user, data=request.POST)
         if form.is_valid():
             user = form.save()
+            user.must_change_password = False
+            user.save(update_fields=["must_change_password"])
             # Keeps the user's session active after password change
             update_session_auth_hash(request, user)
             messages.success(request, "Your password was changed successfully!")

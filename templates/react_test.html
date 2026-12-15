@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% load django_vite %}
+
+{% block content %}
+  <div id="react-root"></div>
+{% endblock content %}
+
+{% block extra_js %}
+  {% vite_hmr_client %}
+  {% vite_react_refresh %}
+  {% vite_asset 'src/main.jsx' %}
+{% endblock %}

@@ -1,0 +1,25 @@
+{% load django_vite %}<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>EdNova</title>
+    <script>
+      /* Set the saved theme before the page paints, so there is no light flash in dark mode. */
+      (function () {
+        try {
+          var t = localStorage.getItem('ednova-theme');
+          if (!t && window.matchMedia('(prefers-color-scheme: dark)').matches) t = 'dark';
+          if (t) document.documentElement.setAttribute('data-theme', t);
+        } catch (e) {}
+      })();
+    </script>
+    {% vite_hmr_client %}
+    {% vite_react_refresh %}
+    {% vite_asset 'src/main.jsx' %}
+  </head>
+  <body>
+    <div id="root" data-basename="/app"></div>
+    <noscript>EdNova needs JavaScript. Turn it on in your browser to continue.</noscript>
+  </body>
+</html>

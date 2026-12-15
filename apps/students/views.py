@@ -491,6 +491,7 @@ def admit_student(request):
 
 
 
+@role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN])
 def student_update(request, pk):
     student = get_object_or_404(
         Student.objects.select_related("user"),
