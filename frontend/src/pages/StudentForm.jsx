@@ -6,6 +6,7 @@ import Button from '../components/Button'
 import { Section, SelectField, TextAreaField, TextField } from '../components/Field'
 import { api } from '../lib/api'
 import { useAuth } from '../auth/AuthContext'
+import { useToast } from '../hooks/toastContext'
 
 const TEXT_FIELDS = [
   'first_name', 'last_name', 'email', 'password', 'academic_session', 'admission_date', 'academic_class',
@@ -33,6 +34,7 @@ function fromServer(v) {
 
 function Body({ mode, options, initial, studentId, currentPhoto, studentName }) {
   const navigate = useNavigate()
+  const toast = useToast()
   const { reload } = useAuth()
   const [values, setValues] = useState(initial.values)
   const [active, setActive] = useState(initial.active)
@@ -63,6 +65,10 @@ function Body({ mode, options, initial, studentId, currentPhoto, studentName }) 
     try {
       const path = editing ? `/students/${studentId}/update/` : '/students/admit/'
       const data = await api(path, { method: 'POST', body })
+      toast.success(
+        editing ? 'Changes saved' : 'Student admitted',
+        editing ? `${data.student.fullName}'s details were updated.` : `${data.student.fullName} has been admitted. Login name: ${data.student.loginName}.`,
+      )
       navigate(`/students/${data.student.id}`, {
         state: { notice: editing ? { type: 'saved' } : { type: 'admitted', loginName: data.student.loginName } },
       })
@@ -70,6 +76,8 @@ function Body({ mode, options, initial, studentId, currentPhoto, studentName }) 
       if (ex.status === 401) return reload()
       setSaving(false)
       setFailure(ex.message)
+      const n = ex.errors ? Object.values(ex.errors).filter(Boolean).length : 0
+      toast.error(editing ? 'Changes not saved' : 'Student not admitted', n > 1 ? `${n} things need fixing. They are marked in red on the form.` : ex.message)
       if (ex.errors) {
         setErrors(ex.errors)
         // focus the first problem as it appears on the page, not in the order the server listed them

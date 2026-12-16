@@ -5,6 +5,7 @@ import Button from '../components/Button'
 import { SelectField } from '../components/Field'
 import { api } from '../lib/api'
 import { useAuth } from '../auth/AuthContext'
+import { useToast } from '../hooks/toastContext'
 
 const REQUIRED = 'first_name, last_name, email, date_of_birth, gender, address, guardian_name, guardian_phone, guardian_relationship'
 
@@ -46,6 +47,7 @@ function RowList({ rows }) {
 
 export default function StudentImport() {
   const { reload } = useAuth()
+  const toast = useToast()
   const [options, setOptions] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [classId, setClassId] = useState('')
@@ -88,6 +90,7 @@ export default function StudentImport() {
     } catch (ex) {
       if (ex.status === 401) return reload()
       setError(ex.message)
+      toast.error('Something went wrong', ex.message)
     } finally {
       setBusy(false)
     }
@@ -106,6 +109,12 @@ export default function StudentImport() {
 
   const doImport = () =>
     run('/students/bulk/import/', (d) => {
+      const n = d.imported
+      const left = d.skipped.length
+      toast.success(
+        `${n} ${n === 1 ? 'student' : 'students'} imported`,
+        left ? `${left} ${left === 1 ? 'row was' : 'rows were'} skipped. The list below says why.` : 'Every row was imported.',
+      )
       setResult(d)
       setStep('done')
     })
