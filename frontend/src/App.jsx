@@ -7,16 +7,22 @@ import AttendanceRegister from './pages/AttendanceRegister'
 import Dashboard from './pages/Dashboard'
 import Login from './pages/Login'
 import ModulePage from './pages/ModulePage'
+import MyClasses from './pages/MyClasses'
 import NotFound from './pages/NotFound'
+import ClassTeachers from './pages/ClassTeachers'
+import Staff from './pages/Staff'
+import StaffForm from './pages/StaffForm'
+import StaffProfile from './pages/StaffProfile'
+import StaffSubjects from './pages/StaffSubjects'
 import StudentForm from './pages/StudentForm'
 import StudentImport from './pages/StudentImport'
 import StudentProfile from './pages/StudentProfile'
 import Students from './pages/Students'
-import { ADMINS, ATTENDANCE_ROLES, STUDENT_VIEWERS } from './auth/roles'
+import { ADMINS, ATTENDANCE_ROLES, STAFF_MANAGERS, STUDENT_VIEWERS } from './auth/roles'
 import { allPages } from './nav'
 
 // Modules already rebuilt in React. Everything else shows a stand-in that links to the current page.
-const built = { '/students': Students, '/attendance': Attendance }
+const built = { '/students': Students, '/attendance': Attendance, '/staff': Staff, '/my-classes': MyClasses }
 
 export default function App() {
   return (
@@ -86,6 +92,46 @@ export default function App() {
             element={
               <RequireRole roles={STUDENT_VIEWERS} page="Students">
                 <StudentProfile />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/staff/new"
+            element={
+              <RequireRole roles={STAFF_MANAGERS} page="Adding staff">
+                <StaffForm mode="new" />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/staff/class-teachers"
+            element={
+              <RequireRole roles={STAFF_MANAGERS} page="Class teachers">
+                <ClassTeachers />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/staff/:id/edit"
+            element={
+              <RequireRole roles={STAFF_MANAGERS} page="Editing staff">
+                <StaffForm mode="edit" />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/staff/:id/subjects"
+            element={
+              <RequireRole roles={STAFF_MANAGERS} page="Subjects taught">
+                <StaffSubjects />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/staff/:id"
+            element={
+              <RequireRole roles={STAFF_MANAGERS} page="Staff">
+                <StaffProfile />
               </RequireRole>
             }
           />

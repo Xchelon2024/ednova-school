@@ -11,3 +11,6 @@ export const STUDENT_VIEWERS = [...ADMINS, 'TEACHER']
 
 // Same people the current Django attendance pages allow. Teachers only get the class they teach.
 export const ATTENDANCE_ROLES = [...ADMINS, 'TEACHER']
+
+// Same people the current Django staff pages allow. A teacher only sees their own page (My classes).
+export const STAFF_MANAGERS = ADMINS

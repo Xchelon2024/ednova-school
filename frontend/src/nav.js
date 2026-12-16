@@ -11,7 +11,7 @@ import {
   FileText,
   Settings,
 } from 'lucide-react'
-import { ADMINS, ATTENDANCE_ROLES, LEADERS, MONEY, STUDENT_VIEWERS, TEACHING } from './auth/roles'
+import { ADMINS, ATTENDANCE_ROLES, LEADERS, MONEY, STAFF_MANAGERS, STUDENT_VIEWERS, TEACHING } from './auth/roles'
 
 // One entry per module. `legacy` is the existing Django page, so people can
 // keep working there until the React version of that module is ready.
@@ -27,6 +27,14 @@ export const navGroups = [
         legacy: '/attendance/',
         blurb: 'Take the register for each class and review past days.',
         planned: ['Class register in one tap per student', 'Absence history by student', 'Daily summary for the head teacher'],
+      },
+      {
+        to: '/my-classes', roles: ['TEACHER'],
+        label: 'My classes',
+        icon: Users,
+        legacy: '/staff/dashboard/',
+        blurb: 'Your class, your students and the subjects you teach.',
+        planned: ['Your class and its students', 'Today’s register', 'Subjects you teach'],
       },
       {
         to: '/results', roles: [...TEACHING, 'STUDENT'],
@@ -58,12 +66,12 @@ export const navGroups = [
         planned: ['Searchable student list with filters', 'Student profile with results and fees', 'Bulk upload from a spreadsheet'],
       },
       {
-        to: '/staff', roles: LEADERS,
+        to: '/staff', roles: STAFF_MANAGERS,
         label: 'Staff',
         icon: Users,
         legacy: '/staff/',
         blurb: 'Teachers, class teachers and subject assignments.',
-        planned: ['Staff directory', 'Subject and class assignments', 'Class teacher dashboard'],
+        planned: ['Staff directory', 'Subject and class assignments', 'Class teachers'],
       },
       {
         to: '/academics', roles: LEADERS,
