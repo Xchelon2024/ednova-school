@@ -1,0 +1,878 @@
+import { useCallback, useEffect, useState } from 'react'
+
+function getCsrfToken() {
+  const match = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/)
+  return match ? decodeURIComponent(match[1]) : ''
+}
+
+async function apiRequest(url, options = {}) {
+  const headers = {
+    'X-Requested-With': 'XMLHttpRequest',
+    ...(options.headers || {}),
+  }
+  if (options.body) {
+    headers['Content-Type'] = 'application/json'
+    headers['X-CSRFToken'] = getCsrfToken()
+  }
+  const res = await fetch(url, {
+    credentials: 'same-origin',
+    ...options,
+    headers,
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok) {
+    throw new Error(data.error || `Request failed (${res.status})`)
+  }
+  return data
+}
+
+export default function ResultsPage() {
+  const [overview, setOverview] = useState(null)
+  const [selectedTermId, setSelectedTermId] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [tab, setTab] = useState('sheets') // 'sheets' | 'domains-setup' | 'class-teacher'
+
+  // Sheet editor state
+  const [activeSheetId, setActiveSheetId] = useState(null)
+  const [sheetData, setSheetData] = useState(null)
+  const [sheetLoading, setSheetLoading] = useState(false)
+  const [savingSheet, setSavingSheet] = useState(false)
+
+  // Bulk publish selection (Admin)
+  const [selectedSheetIds, setSelectedSheetIds] = useState([])
+
+  // Domain setup (Admin)
+  const [domains, setDomains] = useState([])
+  const [newDomainName, setNewDomainName] = useState('')
+  const [newDomainCategory, setNewDomainCategory] = useState('affective')
+  const [newDomainOrder, setNewDomainOrder] = useState(0)
+
+  // Class teacher domain & comment editor
+  const [selectedArmId, setSelectedArmId] = useState('')
+  const [ctData, setCtData] = useState(null)
+  const [savingCt, setSavingCt] = useState(false)
+
+  const [popup, setPopup] = useState(null)
+
+  const loadOverview = useCallback(async (termId = '') => {
+    setLoading(true)
+    try {
+      const qs = termId ? `?term=${termId}` : ''
+      const data = await apiRequest(`/api/results/${qs}`)
+      setOverview(data)
+      if (data.selected_term?.id) {
+        setSelectedTermId(String(data.selected_term.id))
+      }
+      if (data.class_arms?.length && !selectedArmId) {
+        setSelectedArmId(String(data.class_arms[0].id))
+      }
+    } catch (err) {
+      setPopup({ type: 'error', title: 'Action Failed', message: err.message })
+    } finally {
+      setLoading(false)
+    }
+  }, [selectedArmId])
+
+  useEffect(() => {
+    loadOverview()
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const loadSheet = useCallback(async (sheetId) => {
+    setSheetLoading(true)
+    try {
+      const data = await apiRequest(`/api/results/sheet/${sheetId}/`)
+      setSheetData(data)
+      setActiveSheetId(sheetId)
+    } catch (err) {
+      setPopup({ type: 'error', title: 'Action Failed', message: err.message })
+    } finally {
+      setSheetLoading(false)
+    }
+  }, [])
+
+  const loadDomains = useCallback(async () => {
+    try {
+      const data = await apiRequest('/api/results/domains/')
+      setDomains(data.domains || [])
+    } catch (err) {
+      setPopup({ type: 'error', title: 'Action Failed', message: err.message })
+    }
+  }, [])
+
+  const loadClassTeacher = useCallback(async (armId, termId) => {
+    if (!armId) return
+    try {
+      const qs = termId ? `?term=${termId}` : ''
+      const data = await apiRequest(`/api/results/class-teacher/${armId}/${qs}`)
+      setCtData(data)
+    } catch (err) {
+      setPopup({ type: 'error', title: 'Action Failed', message: err.message })
+    }
+  }, [])
+
+  useEffect(() => {
+    if (tab === 'domains-setup' && overview?.is_admin) {
+      loadDomains()
+    } else if (tab === 'class-teacher' && selectedArmId) {
+      loadClassTeacher(selectedArmId, selectedTermId)
+    }
+  }, [tab, selectedArmId, selectedTermId, overview?.is_admin, loadDomains, loadClassTeacher])
+
+  async function handleOpenAssignment(assignmentId) {
+    try {
+      const res = await apiRequest(`/api/results/sheet/create/${assignmentId}/`, {
+        method: 'POST',
+        body: JSON.stringify({ term_id: Number(selectedTermId) }),
+      })
+      await loadSheet(res.sheet_id)
+    } catch (err) {
+      setPopup({ type: 'error', title: 'Action Failed', message: err.message })
+    }
+  }
+
+  function handleScoreChange(studentSubjectId, assessmentId, value, maxScore) {
+    setSheetData((prev) => {
+      if (!prev) return prev
+      const rows = prev.rows.map((r) => {
+        if (r.student_subject_id !== studentSubjectId) return r
+        const nextScores = { ...r.scores, [String(assessmentId)]: value }
+        let total = 0
+        for (const asm of prev.assessments) {
+          const raw = nextScores[String(asm.id)]
+          const num = parseFloat(raw)
+          if (!Number.isNaN(num)) {
+            total += Math.max(0, Math.min(asm.score, num))
+          }
+        }
+        const grade =
+          total >= 70 ? 'A' : total >= 60 ? 'B' : total >= 50 ? 'C' : total >= 45 ? 'D' : total >= 40 ? 'E' : 'F'
+        return { ...r, scores: nextScores, total: Number(total.toFixed(2)), grade }
+      })
+      return { ...prev, rows }
+    })
+  }
+
+  async function handleSaveSheet() {
+    if (!sheetData) return
+    setSavingSheet(true)
+    try {
+      const res = await apiRequest(`/api/results/sheet/${sheetData.sheet.id}/`, {
+        method: 'POST',
+        body: JSON.stringify({
+          rows: sheetData.rows.map((r) => ({
+            student_subject_id: r.student_subject_id,
+            scores: r.scores,
+          })),
+        }),
+      })
+      setPopup({ type: 'success', title: 'Saved', message: res.message })
+      await loadSheet(sheetData.sheet.id)
+      await loadOverview(selectedTermId)
+    } catch (err) {
+      setPopup({ type: 'error', title: 'Action Failed', message: err.message })
+    } finally {
+      setSavingSheet(false)
+    }
+  }
+
+  async function handleTogglePublish(sheetId) {
+    try {
+      const res = await apiRequest(`/api/results/sheet/${sheetId}/toggle-publish/`, {
+        method: 'POST',
+        body: JSON.stringify({}),
+      })
+      setPopup({ type: 'success', title: 'Updated', message: res.message })
+      if (activeSheetId === sheetId) await loadSheet(sheetId)
+      await loadOverview(selectedTermId)
+    } catch (err) {
+      setPopup({ type: 'error', title: 'Action Failed', message: err.message })
+    }
+  }
+
+  async function handleBulkPublish(action) {
+    if (!selectedSheetIds.length) return
+    try {
+      const res = await apiRequest('/api/results/bulk-publish/', {
+        method: 'POST',
+        body: JSON.stringify({ sheet_ids: selectedSheetIds, action }),
+      })
+      setSelectedSheetIds([])
+      setPopup({ type: 'success', title: 'Updated', message: res.message })
+      await loadOverview(selectedTermId)
+    } catch (err) {
+      setPopup({ type: 'error', title: 'Action Failed', message: err.message })
+    }
+  }
+
+  async function handleCreateDomain(e) {
+    e.preventDefault()
+    try {
+      const res = await apiRequest('/api/results/domains/', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: newDomainName,
+          category: newDomainCategory,
+          order: Number(newDomainOrder),
+          active: true,
+        }),
+      })
+      setNewDomainName('')
+      setNewDomainOrder(0)
+      setPopup({ type: 'success', title: 'Created', message: res.message })
+      await loadDomains()
+    } catch (err) {
+      setPopup({ type: 'error', title: 'Action Failed', message: err.message })
+    }
+  }
+
+  async function handleToggleDomainActive(domain) {
+    try {
+      await apiRequest(`/api/results/domains/${domain.id}/`, {
+        method: 'POST',
+        body: JSON.stringify({ active: !domain.active }),
+      })
+      await loadDomains()
+    } catch (err) {
+      setPopup({ type: 'error', title: 'Action Failed', message: err.message })
+    }
+  }
+
+  async function handleSaveClassTeacher() {
+    if (!ctData) return
+    setSavingCt(true)
+    try {
+      const res = await apiRequest(`/api/results/class-teacher/${selectedArmId}/`, {
+        method: 'POST',
+        body: JSON.stringify({
+          term_id: Number(selectedTermId),
+          students: ctData.students.map((st) => ({
+            id: st.id,
+            ratings: st.ratings,
+            comment: st.comment,
+          })),
+        }),
+      })
+      setPopup({ type: 'success', title: 'Saved', message: res.message })
+    } catch (err) {
+      setPopup({ type: 'error', title: 'Action Failed', message: err.message })
+    } finally {
+      setSavingCt(false)
+    }
+  }
+
+  if (loading && !overview) {
+    return <div className="p-6 text-sm text-slate-500">Loading results...</div>
+  }
+
+  return (
+    <div className="space-y-6 p-4 md:p-6">
+      {popup && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-md rounded-xl border bg-white p-6 shadow-xl">
+            <h3
+              className={`text-lg font-semibold ${
+                popup.type === 'error' ? 'text-red-600' : 'text-emerald-700'
+              }`}
+            >
+              {popup.title}
+            </h3>
+            <p className="mt-2 text-sm text-gray-700">{popup.message}</p>
+            <div className="mt-5 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setPopup(null)}
+                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+              >
+                OK
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Header & Term switcher */}
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-900">Results</h1>
+          {overview?.session && (
+            <p className="text-sm text-slate-600">Session: {overview.session.name}</p>
+          )}
+        </div>
+
+        {overview?.terms?.length > 0 && (
+          <div className="flex items-center gap-2">
+            <label className="text-xs font-medium text-slate-600">Term:</label>
+            <select
+              value={selectedTermId}
+              onChange={(e) => {
+                setSelectedTermId(e.target.value)
+                setActiveSheetId(null)
+                setSheetData(null)
+                loadOverview(e.target.value)
+              }}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              {overview.terms.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+      </div>
+
+      {/* Role Navigation Tabs */}
+      {overview && !overview.is_student && (
+        <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
+          <button
+            type="button"
+            onClick={() => {
+              setTab('sheets')
+              setActiveSheetId(null)
+              setSheetData(null)
+            }}
+            className={`rounded-lg px-4 py-2 text-sm font-medium ${
+              tab === 'sheets'
+                ? 'bg-slate-900 text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            {overview.is_admin ? 'All Result Sheets' : 'My Subject Sheets'}
+          </button>
+
+          {overview.is_teacher && overview.class_arms?.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setTab('class-teacher')}
+              className={`rounded-lg px-4 py-2 text-sm font-medium ${
+                tab === 'class-teacher'
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              Domains & Comments
+            </button>
+          )}
+
+          {overview.is_admin && (
+            <button
+              type="button"
+              onClick={() => setTab('domains-setup')}
+              className={`rounded-lg px-4 py-2 text-sm font-medium ${
+                tab === 'domains-setup'
+                  ? 'bg-slate-900 text-white'
+                  : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+              }`}
+            >
+              Assessment Domains
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* STUDENT VIEW */}
+      {overview?.is_student && overview.student_report && (
+        <div className="space-y-5">
+          <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h2 className="text-lg font-bold text-slate-900">
+              {overview.student_report.student_name}
+            </h2>
+            <p className="text-xs text-slate-500">
+              {overview.student_report.registration_number} • {overview.student_report.class_label}
+            </p>
+
+            {overview.student_report.rows.length === 0 ? (
+              <p className="mt-6 text-sm text-slate-500">
+                No published results available for this term yet.
+              </p>
+            ) : (
+              <div className="mt-4 overflow-x-auto">
+                <table className="min-w-full divide-y divide-slate-200 text-sm">
+                  <thead className="bg-slate-50">
+                    <tr>
+                      <th className="px-3 py-2 text-left font-semibold text-slate-700">Subject</th>
+                      {overview.student_report.rows[0].scores.map((s) => (
+                        <th key={s.name} className="px-3 py-2 text-center font-semibold text-slate-700">
+                          {s.name} ({s.max})
+                        </th>
+                      ))}
+                      <th className="px-3 py-2 text-center font-semibold text-slate-700">Total</th>
+                      <th className="px-3 py-2 text-center font-semibold text-slate-700">Grade</th>
+                      <th className="px-3 py-2 text-left font-semibold text-slate-700">Remark</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {overview.student_report.rows.map((r) => (
+                      <tr key={r.subject}>
+                        <td className="px-3 py-2 font-medium text-slate-900">{r.subject}</td>
+                        {r.scores.map((s) => (
+                          <td key={s.name} className="px-3 py-2 text-center text-slate-700">
+                            {s.value ?? '—'}
+                          </td>
+                        ))}
+                        <td className="px-3 py-2 text-center font-semibold">{r.total}</td>
+                        <td className="px-3 py-2 text-center font-bold">{r.grade}</td>
+                        <td className="px-3 py-2 text-slate-600">{r.remark}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {overview.student_report.teacher_comment && (
+              <div className="mt-4 rounded-lg bg-slate-50 p-3 text-sm">
+                <span className="font-semibold text-slate-800">Class Teacher Comment: </span>
+                <span className="text-slate-700">{overview.student_report.teacher_comment}</span>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* SHEET SCORE ENTRY / VIEW */}
+      {tab === 'sheets' && activeSheetId && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+          {sheetLoading || !sheetData ? (
+            <p className="text-sm text-slate-500">Loading score sheet...</p>
+          ) : (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveSheetId(null)
+                      setSheetData(null)
+                    }}
+                    className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                  >
+                    ← Back to list
+                  </button>
+                  <h2 className="mt-1 text-lg font-bold text-slate-900">
+                    {sheetData.sheet.subject_name} — {sheetData.sheet.class_name}{' '}
+                    {sheetData.sheet.arm_name}
+                  </h2>
+                  <p className="text-xs text-slate-500">
+                    Term: {sheetData.sheet.term_name} • Teacher: {sheetData.sheet.teacher_name} •{' '}
+                    {sheetData.sheet.published ? 'Published (Locked)' : 'Draft'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <a
+                    href={sheetData.export_url}
+                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Export Excel
+                  </a>
+                  {overview?.is_admin && (
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePublish(sheetData.sheet.id)}
+                      className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      {sheetData.sheet.published ? 'Unpublish' : 'Publish'}
+                    </button>
+                  )}
+                  {!sheetData.sheet.published && (
+                    <button
+                      type="button"
+                      onClick={handleSaveSheet}
+                      disabled={savingSheet}
+                      className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                    >
+                      {savingSheet ? 'Saving...' : 'Save Scores'}
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-slate-200 text-sm">
+                  <thead className="bg-slate-50">
+                    <tr>
+                      <th className="px-3 py-2 text-left font-semibold text-slate-700">Student</th>
+                      <th className="px-3 py-2 text-left font-semibold text-slate-700">Reg No.</th>
+                      {sheetData.assessments.map((asm) => (
+                        <th key={asm.id} className="px-3 py-2 text-center font-semibold text-slate-700">
+                          {asm.name} (/{asm.score})
+                        </th>
+                      ))}
+                      <th className="px-3 py-2 text-center font-semibold text-slate-700">Total</th>
+                      <th className="px-3 py-2 text-center font-semibold text-slate-700">Grade</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {sheetData.rows.map((row) => (
+                      <tr key={row.student_subject_id}>
+                        <td className="px-3 py-2 font-medium text-slate-900">{row.student_name}</td>
+                        <td className="px-3 py-2 text-slate-600">{row.registration_number}</td>
+                        {sheetData.assessments.map((asm) => (
+                          <td key={asm.id} className="px-2 py-1.5 text-center">
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              max={asm.score}
+                              disabled={sheetData.sheet.published}
+                              value={row.scores[String(asm.id)] ?? ''}
+                              onChange={(e) =>
+                                handleScoreChange(
+                                  row.student_subject_id,
+                                  asm.id,
+                                  e.target.value,
+                                  asm.score
+                                )
+                              }
+                              className="w-20 rounded border border-slate-300 px-2 py-1 text-center text-sm disabled:bg-slate-100"
+                            />
+                          </td>
+                        ))}
+                        <td className="px-3 py-2 text-center font-semibold">{row.total}</td>
+                        <td className="px-3 py-2 text-center font-bold">{row.grade}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* ADMIN SHEETS TABLE */}
+      {tab === 'sheets' && !activeSheetId && overview?.is_admin && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-slate-900">
+              Term Result Sheets ({overview.result_sheets?.length || 0})
+            </h2>
+            {selectedSheetIds.length > 0 && (
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleBulkPublish('publish')}
+                  className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white"
+                >
+                  Publish Selected ({selectedSheetIds.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleBulkPublish('unpublish')}
+                  className="rounded-lg bg-amber-600 px-3 py-1.5 text-xs font-medium text-white"
+                >
+                  Unpublish Selected
+                </button>
+              </div>
+            )}
+          </div>
+
+          {!overview.result_sheets?.length ? (
+            <p className="text-sm text-slate-500">No result sheets found for this term.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <thead className="bg-slate-50">
+                  <tr>
+                    <th className="px-3 py-2 text-left">
+                      <input
+                        type="checkbox"
+                        checked={selectedSheetIds.length === overview.result_sheets.length}
+                        onChange={(e) =>
+                          setSelectedSheetIds(
+                            e.target.checked ? overview.result_sheets.map((s) => s.id) : []
+                          )
+                        }
+                      />
+                    </th>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-700">Class / Arm</th>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-700">Subject</th>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-700">Teacher</th>
+                    <th className="px-3 py-2 text-center font-semibold text-slate-700">Status</th>
+                    <th className="px-3 py-2 text-right font-semibold text-slate-700">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {overview.result_sheets.map((s) => (
+                    <tr key={s.id}>
+                      <td className="px-3 py-2">
+                        <input
+                          type="checkbox"
+                          checked={selectedSheetIds.includes(s.id)}
+                          onChange={(e) =>
+                            setSelectedSheetIds((prev) =>
+                              e.target.checked ? [...prev, s.id] : prev.filter((id) => id !== s.id)
+                            )
+                          }
+                        />
+                      </td>
+                      <td className="px-3 py-2 font-medium text-slate-900">
+                        {s.class_name} {s.arm_name}
+                      </td>
+                      <td className="px-3 py-2 text-slate-700">{s.subject_name}</td>
+                      <td className="px-3 py-2 text-slate-600">{s.teacher_name}</td>
+                      <td className="px-3 py-2 text-center">
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                            s.published
+                              ? 'bg-emerald-100 text-emerald-800'
+                              : 'bg-amber-100 text-amber-800'
+                          }`}
+                        >
+                          {s.published ? 'Published' : 'Draft'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-right space-x-2">
+                        <button
+                          type="button"
+                          onClick={() => loadSheet(s.id)}
+                          className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          Open
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePublish(s.id)}
+                          className="rounded bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800"
+                        >
+                          {s.published ? 'Unpublish' : 'Publish'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TEACHER ASSIGNMENTS LIST */}
+      {tab === 'sheets' && !activeSheetId && overview?.is_teacher && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+          <h2 className="text-base font-semibold text-slate-900">My Subject Assignments</h2>
+          {!overview.assignments?.length ? (
+            <p className="text-sm text-slate-500">No active subject assignments found.</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {overview.assignments.map((a) => (
+                <div
+                  key={a.id}
+                  className="rounded-lg border border-slate-200 p-4 flex flex-col justify-between gap-3"
+                >
+                  <div>
+                    <h3 className="font-semibold text-slate-900">{a.subject_name}</h3>
+                    <p className="text-xs text-slate-600">
+                      {a.class_name} {a.arm_name}
+                    </p>
+                    <span
+                      className={`mt-2 inline-block rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        a.published
+                          ? 'bg-emerald-100 text-emerald-800'
+                          : 'bg-slate-100 text-slate-700'
+                      }`}
+                    >
+                      {a.published ? 'Published' : a.sheet_id ? 'Draft Saved' : 'Not Started'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      a.sheet_id ? loadSheet(a.sheet_id) : handleOpenAssignment(a.id)
+                    }
+                    className="w-full rounded-lg bg-slate-900 px-3 py-2 text-xs font-medium text-white hover:bg-slate-800"
+                  >
+                    {a.published ? 'View Scores' : 'Enter / Edit Scores'}
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* CLASS TEACHER DOMAINS & COMMENTS */}
+      {tab === 'class-teacher' && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <label className="text-sm font-medium text-slate-700">Class Arm:</label>
+              <select
+                value={selectedArmId}
+                onChange={(e) => setSelectedArmId(e.target.value)}
+                className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              >
+                {overview?.class_arms?.map((arm) => (
+                  <option key={arm.id} value={arm.id}>
+                    {arm.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleSaveClassTeacher}
+              disabled={savingCt || !ctData}
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            >
+              {savingCt ? 'Saving...' : 'Save Ratings & Comments'}
+            </button>
+          </div>
+
+          {ctData && (
+            <div className="overflow-x-auto">
+              <table className="min-w-full divide-y divide-slate-200 text-sm">
+                <thead className="bg-slate-50">
+                  <tr>
+                    <th className="px-3 py-2 text-left font-semibold text-slate-700">Student</th>
+                    {ctData.domains.map((d) => (
+                      <th key={d.id} className="px-2 py-2 text-center font-semibold text-slate-700">
+                        <div>{d.name}</div>
+                        <div className="text-[10px] font-normal text-slate-500">{d.category}</div>
+                      </th>
+                    ))}
+                    <th className="px-3 py-2 text-left font-semibold text-slate-700">
+                      Teacher Comment
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {ctData.students.map((st) => (
+                    <tr key={st.id}>
+                      <td className="px-3 py-2 font-medium text-slate-900 whitespace-nowrap">
+                        {st.name}
+                      </td>
+                      {ctData.domains.map((d) => (
+                        <td key={d.id} className="px-2 py-1.5 text-center">
+                          <select
+                            value={st.ratings[String(d.id)] ?? ''}
+                            onChange={(e) => {
+                              const val = e.target.value
+                              setCtData((prev) => ({
+                                ...prev,
+                                students: prev.students.map((item) =>
+                                  item.id === st.id
+                                    ? {
+                                        ...item,
+                                        ratings: { ...item.ratings, [String(d.id)]: val },
+                                      }
+                                    : item
+                                ),
+                              }))
+                            }}
+                            className="rounded border border-slate-300 px-1.5 py-1 text-xs"
+                          >
+                            <option value="">—</option>
+                            {[1, 2, 3, 4, 5].map((n) => (
+                              <option key={n} value={n}>
+                                {n}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                      ))}
+                      <td className="px-3 py-1.5">
+                        <input
+                          type="text"
+                          value={st.comment}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            setCtData((prev) => ({
+                              ...prev,
+                              students: prev.students.map((item) =>
+                                item.id === st.id ? { ...item, comment: val } : item
+                              ),
+                            }))
+                          }}
+                          placeholder="Enter comment..."
+                          className="w-56 rounded border border-slate-300 px-2 py-1 text-xs"
+                        />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ADMIN DOMAIN ASSESSMENT SETUP */}
+      {tab === 'domains-setup' && overview?.is_admin && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-5">
+          <h2 className="text-base font-semibold text-slate-900">
+            Affective & Psychomotor Domains
+          </h2>
+
+          <form onSubmit={handleCreateDomain} className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <input
+              type="text"
+              required
+              value={newDomainName}
+              onChange={(e) => setNewDomainName(e.target.value)}
+              placeholder="Trait name (e.g. Punctuality)"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+            <select
+              value={newDomainCategory}
+              onChange={(e) => setNewDomainCategory(e.target.value)}
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            >
+              <option value="affective">Affective Domain</option>
+              <option value="psychomotor">Psychomotor</option>
+            </select>
+            <input
+              type="number"
+              value={newDomainOrder}
+              onChange={(e) => setNewDomainOrder(e.target.value)}
+              placeholder="Order"
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+            <button
+              type="submit"
+              className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800"
+            >
+              Add Domain
+            </button>
+          </form>
+
+          <table className="min-w-full divide-y divide-slate-200 text-sm">
+            <thead className="bg-slate-50">
+              <tr>
+                <th className="px-3 py-2 text-left font-semibold text-slate-700">Name</th>
+                <th className="px-3 py-2 text-left font-semibold text-slate-700">Category</th>
+                <th className="px-3 py-2 text-center font-semibold text-slate-700">Order</th>
+                <th className="px-3 py-2 text-center font-semibold text-slate-700">Status</th>
+                <th className="px-3 py-2 text-right font-semibold text-slate-700">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {domains.map((d) => (
+                <tr key={d.id}>
+                  <td className="px-3 py-2 font-medium text-slate-900">{d.name}</td>
+                  <td className="px-3 py-2 text-slate-600">{d.category_label}</td>
+                  <td className="px-3 py-2 text-center">{d.order}</td>
+                  <td className="px-3 py-2 text-center">
+                    {d.active ? 'Active' : 'Inactive'}
+                  </td>
+                  <td className="px-3 py-2 text-right">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleDomainActive(d)}
+                      className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    >
+                      {d.active ? 'Disable' : 'Enable'}
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </div>
+  )
+}

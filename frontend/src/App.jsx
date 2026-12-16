@@ -10,6 +10,7 @@ import ModulePage from './pages/ModulePage'
 import MyClasses from './pages/MyClasses'
 import NotFound from './pages/NotFound'
 import ClassTeachers from './pages/ClassTeachers'
+import PromotionsPage from './pages/PromotionsPage'
 import Staff from './pages/Staff'
 import StaffForm from './pages/StaffForm'
 import StaffProfile from './pages/StaffProfile'
@@ -20,9 +21,14 @@ import StudentProfile from './pages/StudentProfile'
 import Students from './pages/Students'
 import { ADMINS, ATTENDANCE_ROLES, STAFF_MANAGERS, STUDENT_VIEWERS } from './auth/roles'
 import { allPages } from './nav'
+import MessagesPage from './pages/MessagesPage'
+import ResultsPage from './pages/ResultsPage'
+import AcademicsPage from './pages/AcademicsPage'
+import FinancePage from './pages/FinancePage'
+
 
 // Modules already rebuilt in React. Everything else shows a stand-in that links to the current page.
-const built = { '/students': Students, '/attendance': Attendance, '/staff': Staff, '/my-classes': MyClasses }
+const built = { '/students': Students, '/attendance': Attendance, '/staff': Staff, '/my-classes': MyClasses, '/promotions': PromotionsPage, '/messages': MessagesPage, '/results': ResultsPage,'/academics': AcademicsPage, '/finance': FinancePage,}
 
 export default function App() {
   return (
