@@ -431,39 +431,43 @@ export default function ResultsPage() {
         </div>
       )}
 
-      {/* SHEET SCORE ENTRY / VIEW */}
+      {/* SHEET SCORE ENTRY / VIEW (Matches Bootstrap entry-card layout) */}
       {tab === 'sheets' && activeSheetId && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+        <div className="space-y-4">
           {sheetLoading || !sheetData ? (
-            <p className="text-sm text-slate-500">Loading score sheet...</p>
+            <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
+              Loading score sheet...
+            </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
+              {/* HEADER */}
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
+                  <h2 className="text-xl font-semibold text-slate-900">Enter Results</h2>
+                  <p className="text-sm text-slate-600">
+                    {sheetData.sheet.class_name} - {sheetData.sheet.arm_name} -{' '}
+                    {sheetData.sheet.subject_name}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {overview?.session?.name} | {sheetData.sheet.term_name} •{' '}
+                    {sheetData.sheet.published ? 'Published (Locked)' : 'Draft (Editable)'}
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => {
                       setActiveSheetId(null)
                       setSheetData(null)
                     }}
-                    className="text-xs font-medium text-slate-600 hover:text-slate-900"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
-                    ← Back to list
+                    ← Back
                   </button>
-                  <h2 className="mt-1 text-lg font-bold text-slate-900">
-                    {sheetData.sheet.subject_name} — {sheetData.sheet.class_name}{' '}
-                    {sheetData.sheet.arm_name}
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Term: {sheetData.sheet.term_name} • Teacher: {sheetData.sheet.teacher_name} •{' '}
-                    {sheetData.sheet.published ? 'Published (Locked)' : 'Draft'}
-                  </p>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
                   <a
                     href={sheetData.export_url}
-                    className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                    className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                   >
                     Export Excel
                   </a>
@@ -471,77 +475,133 @@ export default function ResultsPage() {
                     <button
                       type="button"
                       onClick={() => handleTogglePublish(sheetData.sheet.id)}
-                      className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                      className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
                     >
                       {sheetData.sheet.published ? 'Unpublish' : 'Publish'}
-                    </button>
-                  )}
-                  {!sheetData.sheet.published && (
-                    <button
-                      type="button"
-                      onClick={handleSaveSheet}
-                      disabled={savingSheet}
-                      className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
-                    >
-                      {savingSheet ? 'Saving...' : 'Save Scores'}
                     </button>
                   )}
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200 text-sm">
-                  <thead className="bg-slate-50">
-                    <tr>
-                      <th className="px-3 py-2 text-left font-semibold text-slate-700">Student</th>
-                      <th className="px-3 py-2 text-left font-semibold text-slate-700">Reg No.</th>
-                      {sheetData.assessments.map((asm) => (
-                        <th key={asm.id} className="px-3 py-2 text-center font-semibold text-slate-700">
-                          {asm.name} (/{asm.score})
-                        </th>
-                      ))}
-                      <th className="px-3 py-2 text-center font-semibold text-slate-700">Total</th>
-                      <th className="px-3 py-2 text-center font-semibold text-slate-700">Grade</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {sheetData.rows.map((row) => (
-                      <tr key={row.student_subject_id}>
-                        <td className="px-3 py-2 font-medium text-slate-900">{row.student_name}</td>
-                        <td className="px-3 py-2 text-slate-600">{row.registration_number}</td>
-                        {sheetData.assessments.map((asm) => (
-                          <td key={asm.id} className="px-2 py-1.5 text-center">
-                            <input
-                              type="number"
-                              step="0.01"
-                              min="0"
-                              max={asm.score}
-                              disabled={sheetData.sheet.published}
-                              value={row.scores[String(asm.id)] ?? ''}
-                              onChange={(e) =>
-                                handleScoreChange(
-                                  row.student_subject_id,
-                                  asm.id,
-                                  e.target.value,
-                                  asm.score
-                                )
-                              }
-                              className="w-20 rounded border border-slate-300 px-2 py-1 text-center text-sm disabled:bg-slate-100"
-                            />
-                          </td>
-                        ))}
-                        <td className="px-3 py-2 text-center font-semibold">{row.total}</td>
-                        <td className="px-3 py-2 text-center font-bold">{row.grade}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              {/* RESULT ENTRY CARD */}
+              <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+                <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+                  <strong className="text-sm text-slate-900">
+                    {sheetData.sheet.subject_name}
+                  </strong>
+                  {!sheetData.sheet.published && (
+                    <button
+                      type="button"
+                      onClick={handleSaveSheet}
+                      disabled={savingSheet}
+                      className="rounded-lg bg-[#5b7a94] px-4 py-2 text-xs font-medium text-white hover:bg-[#4a6478] disabled:opacity-50"
+                    >
+                      {savingSheet ? 'Saving...' : 'Save Results'}
+                    </button>
+                  )}
+                </div>
+
+                <div className="p-4">
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-sm">
+                      <thead>
+                        <tr className="bg-slate-50 text-left text-[11px] font-semibold uppercase tracking-wide text-slate-500">
+                          <th className="border-b border-slate-200 px-3 py-2.5">#</th>
+                          <th className="border-b border-slate-200 px-3 py-2.5">Student</th>
+                          <th className="border-b border-slate-200 px-3 py-2.5">Admission No.</th>
+                          {(sheetData.assessments || []).map((asm) => (
+                            <th
+                              key={asm.id}
+                              className="border-b border-slate-200 px-3 py-2.5 text-center"
+                            >
+                              {asm.name}
+                              <br />
+                              <span className="font-normal text-slate-400">/ {asm.score}</span>
+                            </th>
+                          ))}
+                          <th className="border-b border-slate-200 px-3 py-2.5 text-center">
+                            Total
+                          </th>
+                          <th className="border-b border-slate-200 px-3 py-2.5 text-center">
+                            Grade
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {sheetData.rows.length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={(sheetData.assessments?.length || 0) + 5}
+                              className="px-4 py-8 text-center text-sm text-slate-500"
+                            >
+                              No students found for this class, arm and subject.
+                            </td>
+                          </tr>
+                        ) : (
+                          sheetData.rows.map((row, idx) => (
+                            <tr
+                              key={row.student_subject_id}
+                              className="border-b border-slate-200 hover:bg-slate-50"
+                            >
+                              <td className="px-3 py-2 text-slate-500">{idx + 1}</td>
+                              <td className="px-3 py-2 font-semibold text-slate-900">
+                                {row.student_name}
+                              </td>
+                              <td className="px-3 py-2 font-mono text-xs text-slate-600">
+                                {row.registration_number}
+                              </td>
+                              {(sheetData.assessments || []).map((asm) => (
+                                <td key={asm.id} className="px-2 py-2 text-center">
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    min="0"
+                                    max={asm.score}
+                                    disabled={sheetData.sheet.published}
+                                    value={row.scores?.[String(asm.id)] ?? ''}
+                                    onChange={(e) =>
+                                      handleScoreChange(
+                                        row.student_subject_id,
+                                        asm.id,
+                                        e.target.value,
+                                        asm.score
+                                      )
+                                    }
+                                    className="w-[70px] rounded-md border border-slate-300 px-2 py-1 text-center font-mono text-sm text-slate-900 focus:border-[#5b7a94] focus:outline-none focus:ring-2 focus:ring-[#5b7a94]/20 disabled:bg-slate-100 disabled:text-slate-500"
+                                  />
+                                </td>
+                              ))}
+                              <td className="px-3 py-2 text-center font-semibold text-slate-900">
+                                {row.total}
+                              </td>
+                              <td className="px-3 py-2 text-center font-bold text-slate-900">
+                                {row.grade}
+                              </td>
+                            </tr>
+                          ))
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+
+                {sheetData.rows.length > 0 && !sheetData.sheet.published && (
+                  <div className="flex justify-end border-t border-slate-200 px-5 py-3.5">
+                    <button
+                      type="button"
+                      onClick={handleSaveSheet}
+                      disabled={savingSheet}
+                      className="rounded-lg bg-[#5b7a94] px-4 py-2 text-xs font-medium text-white hover:bg-[#4a6478] disabled:opacity-50"
+                    >
+                      {savingSheet ? 'Saving...' : 'Save Results'}
+                    </button>
+                  </div>
+                )}
               </div>
             </>
           )}
         </div>
       )}
-
       {/* ADMIN SHEETS TABLE */}
       {tab === 'sheets' && !activeSheetId && overview?.is_admin && (
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">

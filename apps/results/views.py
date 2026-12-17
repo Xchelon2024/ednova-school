@@ -90,6 +90,25 @@ def result_dashboard(request):
         messages.error(request, "No academic term is configured for this session.")
         return redirect("dashboard")
 
+    print("DASHBOARD RAN", selected_term, TeacherSubject.objects.filter(active=True, teacher__active=True).count())
+    wanted = TeacherSubject.objects.filter(active=True, teacher__active=True)
+    have = set(
+        ResultSheet.objects.filter(
+            academic_session=academic_session, academic_term=selected_term
+        ).values_list("teacher_subject_id", flat=True)
+    )
+    ResultSheet.objects.bulk_create(
+        [
+            ResultSheet(
+                teacher_subject=ts,
+                academic_session=academic_session,
+                academic_term=selected_term,
+            )
+            for ts in wanted
+            if ts.id not in have
+        ]
+    )
+
     result_sheets = (
         ResultSheet.objects.filter(
             academic_session=academic_session,

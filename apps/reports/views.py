@@ -13,7 +13,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
 from django.views import View
 from django.views.decorators.http import require_POST
-from xhtml2pdf import pisa
+
 
 from apps.accounts.decorators import role_required
 from apps.accounts.models import User
@@ -472,7 +472,7 @@ def student_report(request, student_id):
 # =============================================================================
 # BULK CLASS REPORT PDF GENERATION
 # =============================================================================
-
+from xhtml2pdf import pisa
 @role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN, User.Role.TEACHER])
 def generate_bulk_class_report_pdf(request, class_arm_id, session_id, term_id):
     class_arm = get_object_or_404(ClassArm, id=class_arm_id)

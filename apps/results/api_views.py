@@ -310,6 +310,15 @@ class OpenResultSheetAPIView(View):
     role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN]),
     name="dispatch",
 )
+
+
+
+
+
+@method_decorator(
+    role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN]),
+    name="dispatch",
+)
 class ResultSheetDetailAPIView(View):
     def _get_sheet_and_check(self, request, result_sheet_id):
         sheet = get_object_or_404(
@@ -330,13 +339,19 @@ class ResultSheetDetailAPIView(View):
             return None, JsonResponse({"error": "Permission denied for this sheet."}, status=403)
         return sheet, None
 
+    def _get_assessments(self):
+        assessments = list(AssessmentType.objects.filter(active=True).order_by("order", "id"))
+        if not assessments:
+            assessments = list(AssessmentType.objects.all().order_by("order", "id"))
+        return assessments
+
     def get(self, request, result_sheet_id):
         sheet, err = self._get_sheet_and_check(request, result_sheet_id)
         if err:
             return err
 
         _sync_student_subjects(sheet.teacher_subject)
-        assessments = list(AssessmentType.objects.filter(active=True).order_by("order"))
+        assessments = self._get_assessments()
 
         student_subjects = (
             StudentSubject.objects.filter(
@@ -377,11 +392,19 @@ class ResultSheetDetailAPIView(View):
                 "grade": grade,
             })
 
+        is_admin = request.user.role in (User.Role.ADMIN, User.Role.SUPER_ADMIN)
+        is_assigned_teacher = (
+            request.user.role == User.Role.TEACHER
+            and sheet.teacher_subject.teacher.user_id == request.user.id
+        )
+
         return JsonResponse({
             "sheet": _serialize_sheet_summary(sheet),
+            "published": bool(sheet.published),
+            "can_edit": (not sheet.published) and (is_admin or is_assigned_teacher),
             "export_url": f"/results/sheet/{sheet.id}/export-excel/",
             "assessments": [
-                {"id": a.id, "name": a.name, "score": a.score, "order": a.order}
+                {"id": a.id, "name": a.name, "score": float(a.score), "order": a.order}
                 for a in assessments
             ],
             "rows": rows,
@@ -404,8 +427,50 @@ class ResultSheetDetailAPIView(View):
         except json.JSONDecodeError:
             return JsonResponse({"error": "Invalid JSON."}, status=400)
 
-        entries
+        entries = payload.get("rows") or []
+        assessments = {a.id: a for a in self._get_assessments()}
+        valid_ss_ids = set(
+            StudentSubject.objects.filter(
+                class_subject__academic_class=sheet.teacher_subject.academic_class,
+                student__class_arm=sheet.teacher_subject.class_arm,
+                class_subject__subject=sheet.teacher_subject.subject,
+            ).values_list("id", flat=True)
+        )
 
+        with transaction.atomic():
+            for row in entries:
+                ss_id = row.get("student_subject_id")
+                if ss_id not in valid_ss_ids:
+                    continue
+                scores = row.get("scores") or {}
+                for asm_id_str, raw_val in scores.items():
+                    try:
+                        asm_id = int(asm_id_str)
+                    except (TypeError, ValueError):
+                        continue
+                    asm = assessments.get(asm_id)
+                    if not asm:
+                        continue
+                    if raw_val in ("", None):
+                        Result.objects.filter(
+                            result_sheet=sheet,
+                            student_subject_id=ss_id,
+                            assessment=asm,
+                        ).delete()
+                        continue
+                    try:
+                        score = Decimal(str(raw_val))
+                    except (InvalidOperation, ValueError):
+                        continue
+                    score = max(Decimal("0"), min(Decimal(str(asm.score)), score))
+                    Result.objects.update_or_create(
+                        result_sheet=sheet,
+                        student_subject_id=ss_id,
+                        assessment=asm,
+                        defaults={"score": score},
+                    )
+
+        return JsonResponse({"message": "Result sheet saved successfully."})
 
 @method_decorator(
     role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN]),
