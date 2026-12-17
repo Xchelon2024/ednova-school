@@ -53,6 +53,7 @@ urlpatterns = [
     path("api/results/", include("apps.results.api_urls")),
     path("api/academics/", include("apps.academics.api_urls")),
     path("api/finance/", include("apps.finance.api_urls")),
+    path("api/reports/", include("apps.reports.api_urls")),
 
 ]
 

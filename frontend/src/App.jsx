@@ -25,10 +25,11 @@ import MessagesPage from './pages/MessagesPage'
 import ResultsPage from './pages/ResultsPage'
 import AcademicsPage from './pages/AcademicsPage'
 import FinancePage from './pages/FinancePage'
+import ReportsPage from './pages/ReportsPage'  
 
 
 // Modules already rebuilt in React. Everything else shows a stand-in that links to the current page.
-const built = { '/students': Students, '/attendance': Attendance, '/staff': Staff, '/my-classes': MyClasses, '/promotions': PromotionsPage, '/messages': MessagesPage, '/results': ResultsPage,'/academics': AcademicsPage, '/finance': FinancePage,}
+const built = { '/students': Students, '/attendance': Attendance, '/staff': Staff, '/my-classes': MyClasses, '/promotions': PromotionsPage, '/messages': MessagesPage, '/results': ResultsPage,'/academics': AcademicsPage, '/finance': FinancePage, '/reports': ReportsPage}
 
 export default function App() {
   return (
