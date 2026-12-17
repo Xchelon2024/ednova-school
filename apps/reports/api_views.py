@@ -11,7 +11,10 @@ from apps.finance.models import Invoice
 from apps.finance.models import ResultAccessControl
 from apps.staff.models import ClassTeacher, Staff
 from apps.students.models import Student
-from django.db.models import Sum
+
+from django.db.models import DecimalField, Sum, Value
+from django.db.models.functions import Coalesce
+
 
 
 def _get_current_session():
@@ -173,23 +176,49 @@ class ReportsMetadataAPIView(View):
         }
 
         if show_finance and student_ids:
-            invoices_qs = Invoice.objects.filter(student_id__in=student_ids)
-            try:
-                invoices_qs = invoices_qs.select_related("fee_structure")
-                if current_session:
-                    invoices_qs = invoices_qs.filter(fee_structure__academic_session=current_session)
-                if current_term:
-                    invoices_qs = invoices_qs.filter(fee_structure__academic_term=current_term)
-            except Exception:
-                invoices_qs = Invoice.objects.filter(student_id__in=student_ids)
+            zero = Value(Decimal("0.00"), output_field=DecimalField(max_digits=12, decimal_places=2))
+            invoices_qs = (
+                Invoice.objects.filter(student_id__in=student_ids)
+                .select_related("fee_structure")
+                .annotate(
+                    billed_total=Coalesce(Sum("items__amount", distinct=True), zero),
+                    paid_total=Coalesce(Sum("payments__amount", distinct=True), zero),
+                )
+            )
+            if current_session:
+                invoices_qs = invoices_qs.filter(fee_structure__academic_session=current_session)
+            if current_term:
+                invoices_qs = invoices_qs.filter(fee_structure__academic_term=current_term)
 
-            try:
-                invoices_qs = invoices_qs.prefetch_related("items", "payments")
-            except Exception:
-                pass
+            billed_by_student = {sid: Decimal("0.00") for sid in student_ids}
+            paid_by_student = {sid: Decimal("0.00") for sid in student_ids}
 
-            invoices = list(invoices_qs)
-            billed_by_student, paid_by_student = _invoice_totals(invoices)
+            for inv in invoices_qs:
+                billed_by_student[inv.student_id] += Decimal(str(inv.billed_total or 0))
+                paid_by_student[inv.student_id] += Decimal(str(inv.paid_total or 0))
+
+            for st in students:
+                billed = billed_by_student.get(st.id, Decimal("0.00"))
+                paid = paid_by_student.get(st.id, Decimal("0.00"))
+                balance = max(Decimal("0.00"), billed - paid)
+
+                if billed <= Decimal("0.00") or paid >= billed:
+                    status = "Paid"
+                    summary["fully_paid"] += 1
+                elif paid > Decimal("0.00"):
+                    status = "Partial"
+                    summary["partial_payment"] += 1
+                else:
+                    status = "Unpaid"
+                    summary["unpaid"] += 1
+
+                finance_map[st.id] = {
+                    "billed": f"{billed:.2f}",
+                    "paid": f"{paid:.2f}",
+                    "balance": f"{balance:.2f}",
+                    "status": status,
+                }
+
 
 
 
