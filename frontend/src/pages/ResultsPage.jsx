@@ -26,6 +26,34 @@ async function apiRequest(url, options = {}) {
   return data
 }
 
+// Returns a short message when a typed score is not allowed, or '' when it is fine.
+function getScoreError(rawValue, maxScore) {
+  if (rawValue === '' || rawValue === null || rawValue === undefined) return ''
+  const n = Number(rawValue)
+  if (Number.isNaN(n)) return 'Numbers only'
+  if (n < 0) return 'Cannot be below 0'
+  if (maxScore !== undefined && maxScore !== null && n > Number(maxScore)) {
+    return `Max is ${Number(maxScore)}`
+  }
+  return ''
+}
+
+// Looks at every cell of the sheet. Keys look like "<student_subject_id>_<assessment_id>".
+function collectScoreErrors(sheetData) {
+  const errors = {}
+  const list = []
+  for (const row of sheetData?.rows || []) {
+    for (const asm of sheetData?.assessments || []) {
+      const msg = getScoreError(row.scores?.[String(asm.id)], asm.score)
+      if (msg) {
+        errors[`${row.student_subject_id}_${asm.id}`] = msg
+        list.push({ student: row.student_name, assessment: asm.name, message: msg })
+      }
+    }
+  }
+  return { errors, list }
+}
+
 export default function ResultsPage() {
   const [overview, setOverview] = useState(null)
   const [selectedTermId, setSelectedTermId] = useState('')
@@ -154,6 +182,20 @@ export default function ResultsPage() {
 
   async function handleSaveSheet() {
     if (!sheetData) return
+    const check = collectScoreErrors(sheetData)
+    if (check.list.length > 0) {
+      const first = check.list
+        .slice(0, 3)
+        .map((e) => `${e.student} (${e.assessment}): ${e.message}`)
+        .join('; ')
+      const more = check.list.length > 3 ? ` and ${check.list.length - 3} more` : ''
+      setPopup({
+        type: 'error',
+        title: 'Not saved - fix the red scores',
+        message: `${check.list.length} score(s) are too high or invalid. ${first}${more}. Correct the cells shown in red, then press Save again.`,
+      })
+      return
+    }
     setSavingSheet(true)
     try {
       const res = await apiRequest(`/api/results/sheet/${sheetData.sheet.id}/`, {
@@ -263,6 +305,10 @@ export default function ResultsPage() {
   if (loading && !overview) {
     return <div className="p-6 text-sm text-slate-500">Loading results...</div>
   }
+
+  const scoreCheck = collectScoreErrors(sheetData)
+  const scoreErrors = scoreCheck.errors
+  const errorCount = scoreCheck.list.length
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -501,6 +547,13 @@ export default function ResultsPage() {
                   )}
                 </div>
 
+                {errorCount > 0 && !sheetData.sheet.published && (
+                  <div className="border-b border-red-200 bg-red-50 px-5 py-3 text-sm font-medium text-red-700">
+                    {errorCount} score{errorCount === 1 ? '' : 's'} need fixing. Cells in red are
+                    above the maximum or invalid, and the sheet cannot be saved until they are corrected.
+                  </div>
+                )}
+
                 <div className="p-4">
                   <div className="overflow-x-auto">
                     <table className="w-full border-collapse text-sm">
@@ -552,23 +605,40 @@ export default function ResultsPage() {
                               </td>
                               {(sheetData.assessments || []).map((asm) => (
                                 <td key={asm.id} className="px-2 py-2 text-center">
-                                  <input
-                                    type="number"
-                                    step="0.01"
-                                    min="0"
-                                    max={asm.score}
-                                    disabled={sheetData.sheet.published}
-                                    value={row.scores?.[String(asm.id)] ?? ''}
-                                    onChange={(e) =>
-                                      handleScoreChange(
-                                        row.student_subject_id,
-                                        asm.id,
-                                        e.target.value,
-                                        asm.score
-                                      )
-                                    }
-                                    className="w-[70px] rounded-md border border-slate-300 px-2 py-1 text-center font-mono text-sm text-slate-900 focus:border-[#5b7a94] focus:outline-none focus:ring-2 focus:ring-[#5b7a94]/20 disabled:bg-slate-100 disabled:text-slate-500"
-                                  />
+                                  {(() => {
+                                    const cellErr = scoreErrors[`${row.student_subject_id}_${asm.id}`]
+                                    return (
+                                      <div className="flex flex-col items-center">
+                                        <input
+                                          type="number"
+                                          step="0.01"
+                                          min="0"
+                                          max={asm.score}
+                                          disabled={sheetData.sheet.published}
+                                          aria-invalid={Boolean(cellErr)}
+                                          value={row.scores?.[String(asm.id)] ?? ''}
+                                          onChange={(e) =>
+                                            handleScoreChange(
+                                              row.student_subject_id,
+                                              asm.id,
+                                              e.target.value,
+                                              asm.score
+                                            )
+                                          }
+                                          className={`w-[70px] rounded-md border px-2 py-1 text-center font-mono text-sm focus:outline-none focus:ring-2 disabled:bg-slate-100 disabled:text-slate-500 ${
+                                            cellErr
+                                              ? 'border-red-500 bg-red-50 text-red-700 focus:border-red-500 focus:ring-red-200'
+                                              : 'border-slate-300 text-slate-900 focus:border-[#5b7a94] focus:ring-[#5b7a94]/20'
+                                          }`}
+                                        />
+                                        {cellErr && (
+                                          <span className="mt-0.5 text-[10px] font-semibold text-red-600">
+                                            {cellErr}
+                                          </span>
+                                        )}
+                                      </div>
+                                    )
+                                  })()}
                                 </td>
                               ))}
                               <td className="px-3 py-2 text-center font-semibold text-slate-900">

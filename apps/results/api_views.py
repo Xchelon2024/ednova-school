@@ -437,38 +437,70 @@ class ResultSheetDetailAPIView(View):
             ).values_list("id", flat=True)
         )
 
-        with transaction.atomic():
-            for row in entries:
-                ss_id = row.get("student_subject_id")
-                if ss_id not in valid_ss_ids:
+        # Pass 1: check every score first. Nothing is written if anything is wrong.
+        errors = []
+        to_clear = []
+        to_save = []
+        for row in entries:
+            ss_id = row.get("student_subject_id")
+            if ss_id not in valid_ss_ids:
+                continue
+            for asm_id_str, raw_val in (row.get("scores") or {}).items():
+                try:
+                    asm = assessments.get(int(asm_id_str))
+                except (TypeError, ValueError):
                     continue
-                scores = row.get("scores") or {}
-                for asm_id_str, raw_val in scores.items():
-                    try:
-                        asm_id = int(asm_id_str)
-                    except (TypeError, ValueError):
-                        continue
-                    asm = assessments.get(asm_id)
-                    if not asm:
-                        continue
-                    if raw_val in ("", None):
-                        Result.objects.filter(
-                            result_sheet=sheet,
-                            student_subject_id=ss_id,
-                            assessment=asm,
-                        ).delete()
-                        continue
-                    try:
-                        score = Decimal(str(raw_val))
-                    except (InvalidOperation, ValueError):
-                        continue
-                    score = max(Decimal("0"), min(Decimal(str(asm.score)), score))
-                    Result.objects.update_or_create(
-                        result_sheet=sheet,
-                        student_subject_id=ss_id,
-                        assessment=asm,
-                        defaults={"score": score},
+                if not asm:
+                    continue
+
+                if raw_val in ("", None):
+                    to_clear.append((ss_id, asm))
+                    continue
+
+                try:
+                    score = Decimal(str(raw_val).strip())
+                except (InvalidOperation, ValueError):
+                    errors.append(f"{asm.name}: '{raw_val}' is not a number.")
+                    continue
+                if not score.is_finite():
+                    errors.append(f"{asm.name}: '{raw_val}' is not a valid score.")
+                    continue
+
+                max_score = Decimal(str(asm.score))
+                if score < Decimal("0") or score > max_score:
+                    errors.append(
+                        f"{asm.name}: {score} must be between 0 and {max_score}."
                     )
+                    continue
+
+                to_save.append(
+                    (ss_id, asm, score.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+                )
+
+        if errors:
+            return JsonResponse(
+                {
+                    "error": f"Not saved. {len(errors)} score(s) rejected. {errors[0]}",
+                    "errors": errors[:20],
+                },
+                status=400,
+            )
+
+        # Pass 2: write everything in one transaction.
+        with transaction.atomic():
+            for ss_id, asm in to_clear:
+                Result.objects.filter(
+                    result_sheet=sheet,
+                    student_subject_id=ss_id,
+                    assessment=asm,
+                ).delete()
+            for ss_id, asm, score in to_save:
+                Result.objects.update_or_create(
+                    result_sheet=sheet,
+                    student_subject_id=ss_id,
+                    assessment=asm,
+                    defaults={"score": score},
+                )
 
         return JsonResponse({"message": "Result sheet saved successfully."})
 

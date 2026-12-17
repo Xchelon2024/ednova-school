@@ -1,4 +1,5 @@
 
+
 #results/report_utils.py
 from decimal import Decimal
 
@@ -194,3 +195,9 @@ def get_domain_ratings(students, session, term):
             })
         data[student.id] = entry
     return data
+
+
+
+
+
+

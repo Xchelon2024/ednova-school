@@ -45,6 +45,206 @@ function StatusBadge({ status, label }) {
   )
 }
 
+/* ---------- Finance charts (pure SVG/CSS, no extra packages) ---------- */
+
+// Status colours (checked for colour-blind separation). Always shown with a text label too.
+const STATUS_META = {
+  paid: { label: 'Paid', color: '#059669', icon: '✓' },
+  partial: { label: 'Part paid', color: '#ca8a04', icon: '½' },
+  unpaid: { label: 'Unpaid', color: '#b91c1c', icon: '!' },
+}
+const COLLECTED_COLOR = '#059669'
+const REMAINING_COLOR = '#e2e8f0'
+
+// Accepts 1500, "1500.00" or "1,500.00" and returns a number.
+function num(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0
+  const n = parseFloat(String(v ?? '').replace(/[^0-9.-]/g, ''))
+  return Number.isFinite(n) ? n : 0
+}
+
+const naira = (n) => '₦' + Math.round(n).toLocaleString('en-NG')
+
+function nairaShort(n) {
+  if (n >= 1e6) return '₦' + (n / 1e6).toFixed(n >= 1e7 ? 0 : 1).replace(/\.0$/, '') + 'M'
+  if (n >= 1e3) return '₦' + Math.round(n / 1e3) + 'K'
+  return '₦' + Math.round(n)
+}
+
+function buildFinanceStats(invoices) {
+  const counts = { paid: 0, partial: 0, unpaid: 0 }
+  const arms = new Map()
+  const owing = []
+
+  for (const inv of invoices) {
+    const total = num(inv.total_amount)
+    const paid = num(inv.amount_paid)
+    const balance = inv.balance !== undefined ? num(inv.balance) : Math.max(total - paid, 0)
+    const status = counts[inv.status] !== undefined
+      ? inv.status
+      : balance <= 0
+        ? 'paid'
+        : paid > 0
+          ? 'partial'
+          : 'unpaid'
+    counts[status] += 1
+
+    const label = inv.class_arm_name || inv.class_name || 'No class'
+    const arm = arms.get(label) || { label, billed: 0, collected: 0, count: 0 }
+    arm.billed += total
+    arm.collected += paid
+    arm.count += 1
+    arms.set(label, arm)
+
+    if (balance > 0) owing.push({ inv, balance })
+  }
+
+  const armList = Array.from(arms.values())
+    .map((a) => ({
+      ...a,
+      outstanding: Math.max(a.billed - a.collected, 0),
+      rate: a.billed ? (a.collected / a.billed) * 100 : 0,
+    }))
+    .sort((a, b) => b.outstanding - a.outstanding)
+
+  owing.sort((a, b) => b.balance - a.balance)
+
+  return { counts, total: invoices.length, armList, owing: owing.slice(0, 5) }
+}
+
+function ChartCard({ title, hint, children, className = '' }) {
+  return (
+    <div className={`rounded-xl border border-slate-200 bg-white p-5 shadow-sm ${className}`}>
+      <h3 className="text-sm font-semibold text-slate-900">{title}</h3>
+      {hint && <p className="mt-0.5 text-xs text-slate-500">{hint}</p>}
+      <div className="mt-4">{children}</div>
+    </div>
+  )
+}
+
+function CollectionRing({ collected, billed, rate }) {
+  const size = 148
+  const stroke = 16
+  const r = (size - stroke) / 2
+  const circ = 2 * Math.PI * r
+  const pct = Math.max(0, Math.min(100, rate))
+  const filled = (pct / 100) * circ
+  return (
+    <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center">
+      <svg
+        width={size}
+        height={size}
+        viewBox={`0 0 ${size} ${size}`}
+        role="img"
+        aria-label={`${pct.toFixed(0)} percent of billed fees collected`}
+        className="shrink-0"
+      >
+        <title>{`${naira(collected)} collected of ${naira(billed)} billed`}</title>
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={REMAINING_COLOR} strokeWidth={stroke} />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          fill="none"
+          stroke={COLLECTED_COLOR}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={`${filled} ${circ - filled}`}
+          transform={`rotate(-90 ${size / 2} ${size / 2})`}
+        />
+        <text x="50%" y="48%" textAnchor="middle" className="fill-slate-900" fontSize="28" fontWeight="700">
+          {pct.toFixed(0)}%
+        </text>
+        <text x="50%" y="63%" textAnchor="middle" className="fill-slate-500" fontSize="11">
+          collected
+        </text>
+      </svg>
+      <dl className="w-full space-y-2 text-sm">
+        <div className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-sm" style={{ background: COLLECTED_COLOR }} />
+          <dt className="text-slate-600">Collected</dt>
+          <dd className="ml-auto font-semibold text-slate-900">{naira(collected)}</dd>
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="h-3 w-3 rounded-sm" style={{ background: REMAINING_COLOR }} />
+          <dt className="text-slate-600">Still owed</dt>
+          <dd className="ml-auto font-semibold text-slate-900">{naira(Math.max(billed - collected, 0))}</dd>
+        </div>
+      </dl>
+    </div>
+  )
+}
+
+function StatusBreakdown({ counts, total }) {
+  const keys = ['paid', 'partial', 'unpaid']
+  return (
+    <div>
+      <div
+        className="flex h-5 w-full gap-0.5 overflow-hidden rounded-md bg-slate-100"
+        role="img"
+        aria-label={keys.map((k) => `${counts[k]} ${STATUS_META[k].label}`).join(', ')}
+      >
+        {keys.map(
+          (k) =>
+            counts[k] > 0 && (
+              <div
+                key={k}
+                title={`${STATUS_META[k].label}: ${counts[k]} of ${total} invoices`}
+                style={{ width: `${(counts[k] / total) * 100}%`, background: STATUS_META[k].color }}
+              />
+            )
+        )}
+      </div>
+      <ul className="mt-4 space-y-2 text-sm">
+        {keys.map((k) => (
+          <li key={k} className="flex items-center gap-2">
+            <span
+              className="flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold text-white"
+              style={{ background: STATUS_META[k].color }}
+              aria-hidden="true"
+            >
+              {STATUS_META[k].icon}
+            </span>
+            <span className="text-slate-700">{STATUS_META[k].label}</span>
+            <span className="ml-auto font-semibold text-slate-900">{counts[k]}</span>
+            <span className="w-12 text-right text-xs text-slate-500">
+              {total ? Math.round((counts[k] / total) * 100) : 0}%
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
+function ClassBars({ arms }) {
+  const maxBilled = Math.max(...arms.map((a) => a.billed), 1)
+  return (
+    <div className="space-y-3">
+      {arms.map((a) => (
+        <div
+          key={a.label}
+          title={`${a.label}: ${naira(a.collected)} collected of ${naira(a.billed)} (${a.rate.toFixed(0)}%) · ${a.count} invoices`}
+        >
+          <div className="flex items-baseline justify-between gap-3 text-xs">
+            <span className="font-medium text-slate-800">{a.label}</span>
+            <span className="text-slate-500">
+              <span className="font-semibold text-slate-900">{nairaShort(a.collected)}</span> of{' '}
+              {nairaShort(a.billed)} · {a.rate.toFixed(0)}%
+            </span>
+          </div>
+          <div className="mt-1 h-3 rounded-full bg-slate-100" style={{ width: `${(a.billed / maxBilled) * 100}%`, minWidth: '4rem' }}>
+            <div
+              className="h-full rounded-full"
+              style={{ width: `${Math.min(a.rate, 100)}%`, background: COLLECTED_COLOR }}
+            />
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export default function FinancePage() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -233,6 +433,12 @@ export default function FinancePage() {
 
   const canManage = Boolean(data?.can_manage_finance)
   const summary = data?.summary || {}
+  const stats = buildFinanceStats(data?.invoices || [])
+  const billedTotal = num(summary.total_billed)
+  const collectedTotal = num(summary.total_collected)
+  const rateTotal = summary.collection_rate !== undefined
+    ? num(summary.collection_rate)
+    : billedTotal ? (collectedTotal / billedTotal) * 100 : 0
 
   // Build unique class arm options from invoices if backend doesn't return class_arms separately
   const armOptions = (() => {
@@ -602,27 +808,83 @@ export default function FinancePage() {
 
       {/* TAB 2: SUMMARY */}
       {tab === 'overview' && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="text-xs text-slate-500">Total Billed</div>
-            <div className="mt-1 text-xl font-bold text-slate-900">{summary.total_billed}</div>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="text-xs text-slate-500">Total Collected</div>
-            <div className="mt-1 text-xl font-bold text-emerald-700">
-              {summary.total_collected}
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="text-xs text-slate-500">Total Billed</div>
+              <div className="mt-1 text-xl font-bold text-slate-900">{summary.total_billed}</div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="text-xs text-slate-500">Total Collected</div>
+              <div className="mt-1 text-xl font-bold text-emerald-700">
+                {summary.total_collected}
+              </div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="text-xs text-slate-500">Outstanding Balance</div>
+              <div className="mt-1 text-xl font-bold text-red-600">{summary.outstanding}</div>
+            </div>
+            <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+              <div className="text-xs text-slate-500">Collection Rate</div>
+              <div className="mt-1 text-xl font-bold text-slate-900">
+                {summary.collection_rate}%
+              </div>
             </div>
           </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="text-xs text-slate-500">Outstanding Balance</div>
-            <div className="mt-1 text-xl font-bold text-red-600">{summary.outstanding}</div>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <div className="text-xs text-slate-500">Collection Rate</div>
-            <div className="mt-1 text-xl font-bold text-slate-900">
-              {summary.collection_rate}%
+
+          {stats.total === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-600">
+              No invoices for this term yet. Create a fee structure, then press
+              <strong> Generate Invoices</strong> to see charts here.
             </div>
-          </div>
+          ) : (
+            <>
+              <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+                <ChartCard title="Fees collected" hint="Share of the billed amount that has been paid">
+                  <CollectionRing collected={collectedTotal} billed={billedTotal} rate={rateTotal} />
+                </ChartCard>
+
+                <ChartCard title="Invoices by status" hint={`${stats.total} invoices this term`}>
+                  <StatusBreakdown counts={stats.counts} total={stats.total} />
+                </ChartCard>
+
+                <ChartCard title="Biggest balances" hint={canManage ? "Click a name to record a payment" : "Students owing the most"}>
+                  {stats.owing.length === 0 ? (
+                    <p className="text-sm text-emerald-700">Everyone has paid in full.</p>
+                  ) : (
+                    <ul className="divide-y divide-slate-100">
+                      {stats.owing.map(({ inv, balance }) => (
+                        <li key={inv.id} className="flex items-center justify-between gap-3 py-2">
+                          <button
+                            type="button"
+                            onClick={() => canManage && openPaymentDrawer(inv)}
+                            className={`min-w-0 text-left ${canManage ? 'hover:underline' : 'cursor-default'}`}
+                          >
+                            <div className="truncate text-sm font-medium text-slate-900">
+                              {inv.student_name}
+                            </div>
+                            <div className="truncate text-xs text-slate-500">
+                              {inv.class_arm_name || inv.class_name}
+                            </div>
+                          </button>
+                          <span className="shrink-0 text-sm font-semibold text-red-700">
+                            {naira(balance)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </ChartCard>
+              </div>
+
+              <ChartCard
+                title="Collection by class"
+                hint="Bar length is the amount billed, green is what has been paid. Classes owing the most are first."
+              >
+                <ClassBars arms={stats.armList} />
+              </ChartCard>
+            </>
+          )}
         </div>
       )}
 
