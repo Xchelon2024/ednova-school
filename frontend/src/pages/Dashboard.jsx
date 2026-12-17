@@ -29,7 +29,11 @@ const moneyCompact = new Intl.NumberFormat('en-NG', {
   notation: 'compact',
   maximumFractionDigits: 1,
 })
-const moneyFull = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 0 })
+const moneyFull = new Intl.NumberFormat('en-NG', {
+  style: 'currency',
+  currency: 'NGN',
+  maximumFractionDigits: 0,
+})
 
 function greeting(now) {
   const h = now.getHours()
@@ -43,9 +47,6 @@ function daysAway(n) {
   return `In ${n} days`
 }
 
-// Today's register and the week's trend. For people who can use attendance these come from the
-// server; everyone else still sees the sample data. Everything is worked out from one list so
-// the cards agree with each other.
 function sampleAttendance() {
   return {
     live: false,
@@ -73,7 +74,7 @@ function liveAttendance(data) {
   }
 }
 
-function figures(att) {
+function figures(att, activeFees, activeResults) {
   const rows = att.register
   const marked = rows.filter((r) => r.marked)
   const enrolled = rows.reduce((s, r) => s + r.total, 0)
@@ -87,9 +88,19 @@ function figures(att) {
   }
   const levels = Object.entries(byLevel).map(([label, value]) => ({ label, value }))
   const last2 = att.week.slice(-2)
-  const resultsAvg = Math.round(resultsProgress.reduce((s, r) => s + r.value, 0) / resultsProgress.length)
-  const lowest = [...resultsProgress].sort((a, b) => a.value - b.value)[0]
-  const feesPct = Math.round((fees.collected / fees.expected) * 100)
+  const progressList = activeResults.length ? activeResults : resultsProgress
+  const resultsAvg = Math.round(
+    progressList.reduce((s, r) => s + r.value, 0) / Math.max(1, progressList.length),
+  )
+  const lowest = [...progressList].sort((a, b) => a.value - b.value)[0] ?? {
+    label: 'Results',
+    value: 0,
+  }
+  const expected = Number(activeFees?.expected ?? fees.expected) || 0
+  const collected = Number(activeFees?.collected ?? fees.collected) || 0
+  const feesPct = expected > 0 ? Math.round((collected / expected) * 100) : 0
+  const outstanding = Math.max(0, expected - collected)
+
   return {
     ...att,
     marked,
@@ -103,7 +114,7 @@ function figures(att) {
     resultsAvg,
     lowest,
     feesPct,
-    outstanding: fees.expected - fees.collected,
+    outstanding,
   }
 }
 
@@ -127,7 +138,9 @@ function Register({ f }) {
       {!f.isSchoolDay ? (
         <p className="border-t border-rule py-4 pr-5 pl-12 text-muted sm:pl-[4.25rem]">{f.reason}</p>
       ) : rows.length === 0 ? (
-        <p className="border-t border-rule py-4 pr-5 pl-12 text-muted sm:pl-[4.25rem]">You are not the class teacher of any class yet.</p>
+        <p className="border-t border-rule py-4 pr-5 pl-12 text-muted sm:pl-[4.25rem]">
+          You are not the class teacher of any class yet.
+        </p>
       ) : (
         <ul>
           {rows.map((r) => (
@@ -151,11 +164,17 @@ function Register({ f }) {
                 {r.marked ? (
                   <Check size={18} className="text-ok" aria-label="Marked" />
                 ) : r.id ? (
-                  <Link to={`/attendance/class/${r.id}`} className="whitespace-nowrap font-bold text-blue underline underline-offset-2">
+                  <Link
+                    to={`/attendance/class/${r.id}`}
+                    className="whitespace-nowrap font-bold text-blue underline underline-offset-2"
+                  >
                     Take register
                   </Link>
                 ) : (
-                  <a href="/attendance/" className="whitespace-nowrap font-bold text-blue underline underline-offset-2">
+                  <a
+                    href="/attendance/"
+                    className="whitespace-nowrap font-bold text-blue underline underline-offset-2"
+                  >
                     Take register
                   </a>
                 )}
@@ -166,7 +185,10 @@ function Register({ f }) {
       )}
       {f.isSchoolDay && f.presentOf > 0 && (
         <p className="tnum mt-auto border-t border-rule py-4 pr-5 pl-12 text-muted sm:pl-[4.25rem]">
-          <span className="font-bold text-ink">{f.presentNow} of {f.presentOf}</span> students present or late in the {f.marked.length} classes marked so far.
+          <span className="font-bold text-ink">
+            {f.presentNow} of {f.presentOf}
+          </span>{' '}
+          students present or late in the {f.marked.length} classes marked so far.
         </p>
       )}
     </section>
@@ -177,7 +199,6 @@ function Rows({ children }) {
   return <ul className="divide-y divide-rule border-y border-rule">{children}</ul>
 }
 
-// Wider tiles when fewer are shown, so the row always fills.
 function tileSpan(n) {
   if (n >= 4) return 'md:col-span-3 xl:col-span-3'
   if (n === 3) return 'md:col-span-2 xl:col-span-4'
@@ -188,7 +209,26 @@ function tileSpan(n) {
 export default function Dashboard() {
   const { can, reload } = useAuth()
   const wantsAttendance = can(ATTENDANCE_ROLES)
-  const [att, setAtt] = useState({ status: wantsAttendance ? 'loading' : 'sample', data: null, message: '' })
+  const [att, setAtt] = useState({
+    status: wantsAttendance ? 'loading' : 'sample',
+    data: null,
+    message: '',
+  })
+  const [overview, setOverview] = useState({ status: 'loading', data: null })
+
+  useEffect(() => {
+    let current = true
+    api('/dashboard/overview/')
+      .then((data) => current && setOverview({ status: 'live', data }))
+      .catch((ex) => {
+        if (!current) return
+        if (ex.status === 401) reload()
+        else setOverview({ status: 'fallback', data: null })
+      })
+    return () => {
+      current = false
+    }
+  }, [reload])
 
   useEffect(() => {
     if (!wantsAttendance) return
@@ -205,47 +245,96 @@ export default function Dashboard() {
     }
   }, [wantsAttendance, reload])
 
-  if (att.status === 'loading') {
+  if (att.status === 'loading' && overview.status === 'loading') {
     return (
       <p className="text-muted" role="status">
         Loading your dashboard
       </p>
     )
   }
-  return <DashboardView att={att} />
+  return <DashboardView att={att} overview={overview} />
 }
 
-function DashboardView({ att }) {
+function DashboardView({ att, overview }) {
   const { user, can } = useAuth()
   const [now] = useState(() => new Date())
   const canAtt = can(ATTENDANCE_ROLES)
-  const live = att.status !== 'sample' // real attendance figures, or a message explaining why there are none
-  const unavailable = att.status === 'unavailable'
+  const liveAtt = att.status !== 'sample'
+  const unavailableAtt = att.status === 'unavailable'
+  const ov = overview.data
+
+  const activeFees = ov?.fees ?? fees
+  const activePayments = ov?.payments?.length ? ov.payments : payments
+  const activeStaff = ov?.staff ?? staff
+  const activeResults = ov?.resultsProgress?.length ? ov.resultsProgress : resultsProgress
+
   const f = figures(
-    unavailable
+    unavailableAtt
       ? { live: true, isSchoolDay: false, reason: att.message, register: [], week: [] }
-      : live
+      : liveAtt
         ? liveAttendance(att.data)
         : sampleAttendance(),
+    activeFees,
+    activeResults,
   )
+
+  const activeClassBars = ov?.studentsByClass?.length ? ov.studentsByClass : f.levels
+  const classBarMax = Math.max(
+    10,
+    Math.ceil(Math.max(0, ...activeClassBars.map((l) => l.value)) / 10) * 10,
+  )
+
   const leader = can(LEADERS)
   const teaching = can(TEACHING)
   const money = can(MONEY)
   const studentOnly = !teaching && !money
   const firstName = user.fullName.split(' ')[0]
-  const today = now.toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+  const today = now.toLocaleDateString('en-NG', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+  })
   const pending = f.register.length - f.marked.length
 
+  const totalStudentsCount = ov?.counts?.total_students ?? f.enrolled
+  const studentsNote = ov?.counts
+    ? `${ov.counts.session_students} in active session`
+    : liveAtt
+      ? `in ${f.register.length} class${f.register.length === 1 ? '' : 'es'}`
+      : `${sparks.students.at(-1) - sparks.students[0]} more since term began`
+
   const attention = [
-    canAtt && live && f.isSchoolDay && pending > 0 && { text: `${pending} class${pending === 1 ? ' has' : 'es have'} not taken attendance today`, to: '/attendance' },
-    canAtt && !live && { text: `${pending} classes have not taken attendance today`, href: '/attendance/' },
-    teaching && { text: `${f.lowest.label} results are only ${f.lowest.value}% entered`, href: '/results/' },
-    money && { text: `${moneyCompact.format(f.outstanding)} in fees is still outstanding`, href: '/finance/' },
-    { text: `${messages.unread} unread messages, ${messages.needReply} need a reply`, href: '/messages/' },
+    canAtt &&
+      liveAtt &&
+      f.isSchoolDay &&
+      pending > 0 && {
+        text: `${pending} class${pending === 1 ? ' has' : 'es have'} not taken attendance today`,
+        to: '/attendance',
+      },
+    canAtt &&
+      !liveAtt && {
+        text: `${pending} classes have not taken attendance today`,
+        to: '/attendance/',
+      },
+    teaching && {
+      text: `${f.lowest.label} results are only ${f.lowest.value}% entered`,
+      to: '/reports',
+    },
+    money && {
+      text: `${moneyCompact.format(f.outstanding)} in fees is still outstanding`,
+      to: '/finance/',
+    },
+        {
+      text: `${messages.unread} unread messages, ${messages.needReply} need a reply`,
+      to: '/messages',
+    },
+
   ].filter(Boolean)
 
-  const tileCount = [teaching, canAtt, leader, money, money].filter(Boolean).length
+  const tileCount = [teaching, canAtt, leader, money].filter(Boolean).length
   const span = tileSpan(tileCount)
+  const hasLiveOverview = overview.status === 'live' && Boolean(ov)
 
   return (
     <>
@@ -256,33 +345,30 @@ function DashboardView({ att }) {
           </h1>
           <p className="mt-2 text-muted">
             {today}
-            <span
-              className="ml-3 rounded border border-rule px-2 py-0.5 text-sm"
-              title={
-                canAtt
-                  ? 'Attendance figures are real. The other cards show examples until those parts of the school are connected.'
-                  : "These figures are examples until the dashboard is connected to your school's data."
-              }
-            >
-              {canAtt ? 'Attendance is live' : 'Sample data'}
+            {ov?.session && ov?.term ? ` · ${ov.term}, ${ov.session}` : ''}
+            <span className="ml-3 rounded border border-rule px-2 py-0.5 text-sm">
+              {hasLiveOverview ? 'Live data' : canAtt ? 'Attendance is live' : 'Sample data'}
             </span>
           </p>
         </div>
-        {/* These go to the current Django pages until the React versions exist. */}
         <div className="flex flex-wrap gap-2">
           {canAtt && (
             <Button as={Link} to="/attendance" variant="primary">
               Take attendance
             </Button>
           )}
-          {teaching && <Button href="/results/">Enter results</Button>}
+          {teaching && (
+            <Button as={Link} to="/reports">
+              View reports
+            </Button>
+          )}
           {money && (
             <Button variant={canAtt || teaching ? 'secondary' : 'primary'} href="/finance/">
               Record payment
             </Button>
           )}
           {studentOnly && (
-            <Button variant="primary" href="/results/">
+            <Button variant="primary" as={Link} to="/reports">
               See my results
             </Button>
           )}
@@ -295,9 +381,9 @@ function DashboardView({ att }) {
             span={span}
             tone="board"
             label="Students"
-            value={f.enrolled}
-            note={live ? `in ${f.register.length} class${f.register.length === 1 ? '' : 'es'}` : `${sparks.students.at(-1) - sparks.students[0]} more since term began`}
-            spark={live ? undefined : sparks.students}
+            value={totalStudentsCount}
+            note={studentsNote}
+            spark={hasLiveOverview || liveAtt ? undefined : sparks.students}
           />
         )}
         {canAtt && (
@@ -305,7 +391,15 @@ function DashboardView({ att }) {
             span={span}
             label="Present today"
             value={f.presentPct == null ? '—' : `${f.presentPct}%`}
-            trend={f.presentPct == null ? undefined : f.pointsVsYesterday == null ? 'flat' : f.pointsVsYesterday >= 0 ? 'good' : 'bad'}
+            trend={
+              f.presentPct == null
+                ? undefined
+                : f.pointsVsYesterday == null
+                  ? 'flat'
+                  : f.pointsVsYesterday >= 0
+                    ? 'good'
+                    : 'bad'
+            }
             note={
               f.presentPct == null
                 ? f.isSchoolDay
@@ -315,17 +409,23 @@ function DashboardView({ att }) {
                   ? `${f.presentNow} of ${f.presentOf} students`
                   : `${Math.abs(f.pointsVsYesterday)} point${Math.abs(f.pointsVsYesterday) === 1 ? '' : 's'} ${f.pointsVsYesterday >= 0 ? 'up' : 'down'} on the day before`
             }
-            spark={live ? (f.week.length > 1 ? f.week.map((w) => w.value) : undefined) : sparks.attendance}
+            spark={
+              liveAtt
+                ? f.week.length > 1
+                  ? f.week.map((w) => w.value)
+                  : undefined
+                : sparks.attendance
+            }
           />
         )}
         {leader && (
           <StatTile
             span={span}
             label="Teachers in school"
-            value={staff.present}
-            unit={`of ${staff.total}`}
+            value={activeStaff.present}
+            unit={`of ${activeStaff.total}`}
             trend="flat"
-            note={`${staff.total - staff.present} absent or on leave`}
+            note={`${Math.max(0, activeStaff.total - activeStaff.present)} absent or on leave`}
           />
         )}
         {money && (
@@ -333,9 +433,9 @@ function DashboardView({ att }) {
             span={span}
             tone="mark"
             label="Fees collected"
-            value={moneyCompact.format(fees.collected)}
-            note={`${f.feesPct}% of ${moneyCompact.format(fees.expected)}`}
-            spark={sparks.fees}
+            value={moneyCompact.format(activeFees.collected)}
+            note={`${f.feesPct}% of ${moneyCompact.format(activeFees.expected)}`}
+            spark={hasLiveOverview ? undefined : sparks.fees}
           />
         )}
         {money && (
@@ -344,28 +444,41 @@ function DashboardView({ att }) {
             label="Still to collect"
             value={moneyCompact.format(f.outstanding)}
             trend="bad"
-            note={`${100 - f.feesPct}% of fees unpaid`}
+            note={`${Math.max(0, 100 - f.feesPct)}% of fees unpaid`}
           />
         )}
 
         {canAtt && (
           <Card
             title="Attendance"
-            link={live ? { label: 'Open attendance', to: '/attendance' } : { label: 'Open attendance', href: '/attendance/' }}
+            link={
+              liveAtt
+                ? { label: 'Open attendance', to: '/attendance' }
+                : { label: 'Open attendance', href: '/attendance/' }
+            }
             span="col-span-2 md:col-span-6 xl:col-span-4"
           >
             {f.week.length < 2 ? (
-              <p className="text-muted">There aren't enough days of attendance yet to show a trend. Take the register each school day and it will appear here.</p>
+              <p className="text-muted">
+                There aren't enough days of attendance yet to show a trend. Take the register each
+                school day and it will appear here.
+              </p>
             ) : (
               (() => {
                 const values = f.week.map((w) => w.value)
-                const min = Math.max(0, Math.floor((Math.min(...values, attendanceTarget) - 5) / 5) * 5)
+                const min = Math.max(
+                  0,
+                  Math.floor((Math.min(...values, attendanceTarget) - 5) / 5) * 5,
+                )
                 const step = 100 - min > 30 ? 10 : 5
                 const ticks = []
                 for (let t = min; t <= 100; t += step) ticks.push(t)
                 return (
                   <>
-                    <p className="mb-3 text-muted">Share of students present or late on each of the last {f.week.length} school days with a register, against a {attendanceTarget}% target.</p>
+                    <p className="mb-3 text-muted">
+                      Share of students present or late on each of the last {f.week.length} school
+                      days with a register, against a {attendanceTarget}% target.
+                    </p>
                     <LineChart
                       data={f.week}
                       min={min}
@@ -389,8 +502,12 @@ function DashboardView({ att }) {
             <div className="flex flex-1 flex-col items-center justify-center gap-4 py-2">
               <Ring pct={f.feesPct} label={`${f.feesPct}% of fees collected`} />
               <div className="text-center">
-                <p className="tnum text-xl font-bold">{moneyCompact.format(fees.collected)} collected</p>
-                <p className="tnum text-chalk-muted">{moneyCompact.format(f.outstanding)} still to collect</p>
+                <p className="tnum text-xl font-bold">
+                  {moneyCompact.format(activeFees.collected)} collected
+                </p>
+                <p className="tnum text-chalk-muted">
+                  {moneyCompact.format(f.outstanding)} still to collect
+                </p>
               </div>
             </div>
           </Card>
@@ -399,7 +516,7 @@ function DashboardView({ att }) {
         {teaching && (
           <Card
             title="Average score by class"
-            link={{ label: 'Open results', href: '/results/' }}
+            link={{ label: 'Open reports', to: '/reports' }}
             span="col-span-2 md:col-span-6 xl:col-span-4"
           >
             <BarList
@@ -416,12 +533,18 @@ function DashboardView({ att }) {
             {attention.map((i) => (
               <li key={i.text}>
                 {i.to ? (
-                  <Link to={i.to} className="flex items-center justify-between gap-3 py-3 text-ink no-underline hover:text-blue">
+                  <Link
+                    to={i.to}
+                    className="flex items-center justify-between gap-3 py-3 text-ink no-underline hover:text-blue"
+                  >
                     <span>{i.text}</span>
                     <ChevronRight size={18} className="shrink-0 text-blue" aria-hidden="true" />
                   </Link>
                 ) : (
-                  <a href={i.href} className="flex items-center justify-between gap-3 py-3 text-ink no-underline hover:text-blue">
+                  <a
+                    href={i.href}
+                    className="flex items-center justify-between gap-3 py-3 text-ink no-underline hover:text-blue"
+                  >
                     <span>{i.text}</span>
                     <ChevronRight size={18} className="shrink-0 text-blue" aria-hidden="true" />
                   </a>
@@ -433,19 +556,19 @@ function DashboardView({ att }) {
 
         {leader && (
           <Card title="Students by class" span="col-span-2 md:col-span-3 xl:col-span-4">
-            <BarList items={f.levels} max={f.levelMax} format={(v) => `${v}`} />
+            <BarList items={activeClassBars} max={classBarMax} format={(v) => `${v}`} />
           </Card>
         )}
 
         {money && (
           <Card
             title="Latest payments"
-            link={{ label: 'Open finance', href: '/finance/' }}
+            link={{ label: 'Open finance', to: '/finance/' }}
             span="col-span-2 md:col-span-3 xl:col-span-4"
           >
             <Rows>
-              {payments.map((p) => (
-                <li key={p.receipt} className="flex items-center gap-3 py-2.5">
+              {activePayments.map((p) => (
+                <li key={`${p.receipt}-${p.when}`} className="flex items-center gap-3 py-2.5">
                   <span className="font-bold">Receipt {p.receipt}</span>
                   <span className="text-muted">
                     {p.cls}, {p.when}
@@ -466,7 +589,9 @@ function DashboardView({ att }) {
                 <li key={e.title} className="flex items-center gap-3 py-2.5">
                   <div className="flex size-12 shrink-0 flex-col items-center justify-center rounded-lg bg-paper leading-none">
                     <span className="font-display text-xl font-bold">{d.getDate()}</span>
-                    <span className="text-xs text-muted">{d.toLocaleDateString('en-NG', { month: 'short' })}</span>
+                    <span className="text-xs text-muted">
+                      {d.toLocaleDateString('en-NG', { month: 'short' })}
+                    </span>
                   </div>
                   <div>
                     <p className="font-bold">{e.title}</p>
@@ -481,16 +606,16 @@ function DashboardView({ att }) {
         {teaching && (
           <Card
             title="Results entered this term"
-            link={{ label: 'Open results', href: '/results/' }}
+            link={{ label: 'Open reports', to: '/reports' }}
             span="col-span-2 md:col-span-3 xl:col-span-7"
           >
-            <BarList items={resultsProgress} />
+            <BarList items={activeResults} />
           </Card>
         )}
 
         <Card
           title="Announcements"
-          link={{ label: 'Open messages', href: '/messages/' }}
+          link={{ label: 'Open messages', to: '/messages/' }}
           span={`col-span-2 md:col-span-3 ${teaching ? 'xl:col-span-5' : 'xl:col-span-8'}`}
         >
           <Rows>

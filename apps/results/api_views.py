@@ -22,6 +22,8 @@ from .models import (
     ResultSheet,
     StudentDomainAssessment,
 )
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+
 from .report_utils import get_domain_ratings, get_student_report_data
 from .views import get_active_session, get_active_term
 

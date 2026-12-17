@@ -20,6 +20,9 @@ from .models import (
 )
 from django.core.exceptions import PermissionDenied
 
+from django.views.decorators.http import require_POST
+
+
 
 
 
@@ -744,6 +747,69 @@ def student_financial_account(request, student_id):
     )
 
 
+
+@login_required
+def receipt_list(request):
+    academic_session = get_active_session()
+    if not academic_session:
+        messages.error(request, "No active academic session has been set.")
+        return redirect("finance:dashboard")
+
+    terms = AcademicTerm.objects.filter(
+        academic_session=academic_session
+    ).order_by("start_date")
+
+    selected_term_id = request.GET.get("term", "").strip()
+    selected_method = request.GET.get("method", "").strip()
+    search = request.GET.get("q", "").strip()
+
+    receipts = Receipt.objects.filter(
+        payment__invoice__fee_structure__academic_session=academic_session,
+    ).select_related(
+        "payment",
+        "payment__invoice",
+        "payment__invoice__student__user",
+        "payment__invoice__student__class_arm",
+        "payment__invoice__fee_structure__academic_term",
+    )
+
+    if selected_term_id:
+        receipts = receipts.filter(
+            payment__invoice__fee_structure__academic_term_id=selected_term_id
+        )
+
+    if selected_method:
+        receipts = receipts.filter(payment__method=selected_method)
+
+    if search:
+        receipts = receipts.filter(
+            Q(receipt_number__icontains=search)
+            | Q(payment__invoice__invoice_number__icontains=search)
+            | Q(payment__reference__icontains=search)
+            | Q(payment__invoice__student__registration_number__icontains=search)
+            | Q(payment__invoice__student__user__first_name__icontains=search)
+            | Q(payment__invoice__student__user__last_name__icontains=search)
+        )
+
+    receipts = receipts.order_by("-issued_at", "-id")
+
+    total_amount = sum((r.payment.amount for r in receipts), Decimal("0.00"))
+    method_choices = getattr(Payment, "Method", None)
+    payment_methods = method_choices.choices if method_choices else []
+
+    context = {
+        "academic_session": academic_session,
+        "terms": terms,
+        "receipts": receipts,
+        "total_amount": total_amount,
+        "payment_methods": payment_methods,
+        "selected_term_id": selected_term_id,
+        "selected_method": selected_method,
+        "search": search,
+    }
+    return render(request, "finance/receipt_list.html", context)
+
+
 @login_required
 def outstanding_fees_report(request):
 
@@ -998,3 +1064,48 @@ def add_invoice_charge(request, invoice_id):
         "finance:invoice_detail",
         invoice_id=invoice.id,
     )
+
+
+@login_required
+def receipt_detail(request, receipt_id):
+    from_student = request.GET.get("from") == "student"
+    receipt = get_object_or_404(
+        Receipt.objects.select_related(
+            "payment__invoice__student__user",
+            "payment__invoice__fee_structure__academic_session",
+            "payment__invoice__fee_structure__academic_term",
+        ),
+        pk=receipt_id,
+    )
+    return render(
+        request,
+        "finance/receipt.html",
+        {
+            "receipt": receipt,
+            "from_student": from_student,
+        },
+    )
+
+
+@login_required
+@require_POST
+def send_receipt_email_view(request, receipt_id):
+    receipt = get_object_or_404(
+        Receipt.objects.select_related(
+            "payment__invoice__student__user",
+            "payment__invoice__fee_structure__academic_session",
+            "payment__invoice__fee_structure__academic_term",
+        ),
+        pk=receipt_id,
+    )
+
+    sent, msg = send_payment_receipt_email(receipt)
+    if sent:
+        messages.success(request, msg)
+    else:
+        messages.warning(request, msg)
+
+    redirect_url = f"/finance/receipt/{receipt.id}/"
+    if request.POST.get("from_student") == "1":
+        redirect_url += "?from=student"
+    return redirect(redirect_url)

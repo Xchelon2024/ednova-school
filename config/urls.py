@@ -28,7 +28,7 @@ from django.views.generic import TemplateView
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("staff/", include("apps.staff.urls")),
-    path("dashboard/", include("apps.dashboard.urls")),
+    
     path("students/", include("apps.students.urls")),
     path("results/", include("apps.results.urls")),
     path("academics/", include("apps.academics.urls")),
@@ -38,6 +38,8 @@ urlpatterns = [
     path( "attendance/", include("apps.attendance.urls"),),
     path( "promotions/", include("apps.promotions.urls"),),
     path("messages/", include("apps.communications.urls")),
+    path("dashboard/", include("apps.dashboard.urls")),
+
     
 
     path("core/", include("core.urls")),
@@ -54,6 +56,8 @@ urlpatterns = [
     path("api/academics/", include("apps.academics.api_urls")),
     path("api/finance/", include("apps.finance.api_urls")),
     path("api/reports/", include("apps.reports.api_urls")),
+    path("api/dashboard/", include("apps.dashboard.api_urls")),
+
 
 ]
 

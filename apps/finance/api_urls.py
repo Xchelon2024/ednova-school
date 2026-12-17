@@ -28,4 +28,13 @@ urlpatterns = [
         api_views.ResultAccessControlAPIView.as_view(),
         name="result_access",
     ),
+
+
+    path("receipts/", api_views.ReceiptListAPIView.as_view(), name="receipts"),
+    path(
+        "receipts/<int:receipt_id>/send-email/",
+        api_views.ReceiptSendEmailAPIView.as_view(),
+        name="receipt_send_email",
+    ),
+
 ]

@@ -54,6 +54,92 @@ function collectScoreErrors(sheetData) {
   return { errors, list }
 }
 
+const GRADE_META = [
+  { grade: 'A', label: 'A (70+)', color: 'bg-emerald-600' },
+  { grade: 'B', label: 'B (60–69)', color: 'bg-teal-500' },
+  { grade: 'C', label: 'C (50–59)', color: 'bg-sky-500' },
+  { grade: 'D', label: 'D (45–49)', color: 'bg-amber-500' },
+  { grade: 'E', label: 'E (40–44)', color: 'bg-orange-500' },
+  { grade: 'F', label: 'F (<40)', color: 'bg-red-500' },
+]
+
+function SheetSummaryChart({ rows }) {
+  if (!rows || rows.length === 0) return null
+
+  const counts = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 }
+  let sum = 0
+  let highest = -Infinity
+  let lowest = Infinity
+  let passed = 0
+
+  for (const r of rows) {
+    const t = Number(r.total) || 0
+    sum += t
+    if (t > highest) highest = t
+    if (t < lowest) lowest = t
+    if (t >= 40) passed += 1
+    if (counts[r.grade] !== undefined) counts[r.grade] += 1
+  }
+
+  const avg = (sum / rows.length).toFixed(1)
+  const passRate = Math.round((passed / rows.length) * 100)
+  const maxCount = Math.max(...Object.values(counts), 1)
+
+  return (
+    <div className="border-t border-slate-200 bg-slate-50/70 p-5 space-y-5">
+      {/* Compact Breadcrumb / Stats Strip */}
+      <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+        <span className="rounded-md bg-white px-2.5 py-1 font-medium text-slate-800 ring-1 ring-slate-200">
+          {rows.length} Students
+        </span>
+        <span aria-hidden="true" className="text-slate-400">›</span>
+        <span className="rounded-md bg-white px-2.5 py-1 font-medium text-slate-800 ring-1 ring-slate-200">
+          Avg: <strong>{avg}</strong>
+        </span>
+        <span aria-hidden="true" className="text-slate-400">›</span>
+        <span className="rounded-md bg-white px-2.5 py-1 font-medium text-emerald-700 ring-1 ring-slate-200">
+          Pass Rate: <strong>{passRate}%</strong>
+        </span>
+        <span aria-hidden="true" className="text-slate-400">›</span>
+        <span className="rounded-md bg-white px-2.5 py-1 font-medium text-slate-700 ring-1 ring-slate-200">
+          High: <strong>{highest}</strong> / Low: <strong>{lowest}</strong>
+        </span>
+      </div>
+
+      {/* Horizontal Grade Distribution Bar Chart */}
+      <div className="rounded-lg border border-slate-200 bg-white p-4">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-slate-600 mb-3">
+          Grade Distribution
+        </h3>
+        <div className="space-y-2.5">
+          {GRADE_META.map(({ grade, label, color }) => {
+            const count = counts[grade]
+            const widthPct = (count / maxCount) * 100
+            const sharePct = Math.round((count / rows.length) * 100)
+            return (
+              <div key={grade} className="flex items-center gap-3 text-xs">
+                <span className="w-20 shrink-0 font-medium text-slate-700">{label}</span>
+                <div className="h-5 flex-1 overflow-hidden rounded bg-slate-100">
+                  {count > 0 && (
+                    <div
+                      className={`h-full rounded transition-all duration-300 ${color}`}
+                      style={{ width: `${widthPct}%` }}
+                    />
+                  )}
+                </div>
+                <span className="w-16 shrink-0 text-right font-mono text-slate-600">
+                  {count} ({sharePct}%)
+                </span>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+
 export default function ResultsPage() {
   const [overview, setOverview] = useState(null)
   const [selectedTermId, setSelectedTermId] = useState('')
@@ -667,6 +753,12 @@ export default function ResultsPage() {
                     </button>
                   </div>
                 )}
+
+
+                                {sheetData.rows.length > 0 && (
+                  <SheetSummaryChart rows={sheetData.rows} />
+                )}
+
               </div>
             </>
           )}

@@ -101,4 +101,11 @@ urlpatterns = [
     # ADDITIONAL INVOICES
     # =========================
     path( "invoice/<int:invoice_id>/add-charge/", views.add_invoice_charge, name="add_invoice_charge",),
+    path(
+    "receipt/<int:receipt_id>/send-email/",
+    views.send_receipt_email_view,
+    name="send_receipt_email",
+),
+
+    path("receipts/", views.receipt_list, name="receipt_list"),
 ]

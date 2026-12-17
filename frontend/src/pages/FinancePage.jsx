@@ -71,6 +71,14 @@ function nairaShort(n) {
   return '₦' + Math.round(n)
 }
 
+function fmtDate(v) {
+  if (!v) return '—'
+  const d = new Date(v)
+  return Number.isNaN(d.getTime())
+    ? String(v)
+    : d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+}
+
 function buildFinanceStats(invoices) {
   const counts = { paid: 0, partial: 0, unpaid: 0 }
   const arms = new Map()
@@ -249,7 +257,7 @@ export default function FinancePage() {
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
   const [selectedTermId, setSelectedTermId] = useState('')
-  const [tab, setTab] = useState('invoices') // 'invoices' | 'overview' | 'fees' | 'access'
+  const [tab, setTab] = useState('invoices') // 'invoices' | 'receipts' | 'overview' | 'fees' | 'access'
   const [popup, setPopup] = useState(null)
 
   // Invoice filters & slide-in payment drawer
@@ -271,6 +279,15 @@ export default function FinancePage() {
   const [payRef, setPayRef] = useState('')
   const [chargeName, setChargeName] = useState('')
   const [chargeAmount, setChargeAmount] = useState('')
+
+  const [receiptsData, setReceiptsData] = useState({ receipts: [], total_amount: '0.00' })
+  const [receiptsLoading, setReceiptsLoading] = useState(false)
+  const [rcpMethod, setRcpMethod] = useState('')
+  const [rcpSearch, setRcpSearch] = useState('')
+  const [drawerReceipt, setDrawerReceipt] = useState(null)
+  const [receiptDrawerOpen, setReceiptDrawerOpen] = useState(false)
+  const [sendingEmailId, setSendingEmailId] = useState(null)
+
 
   // Result access control state
   const [reasonMap, setReasonMap] = useState({})
@@ -308,6 +325,33 @@ export default function FinancePage() {
     loadOverview('')
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const loadReceipts = useCallback(async () => {
+    setReceiptsLoading(true)
+    try {
+      const params = new URLSearchParams()
+      if (selectedTermId) params.set('term', selectedTermId)
+      if (rcpMethod) params.set('method', rcpMethod)
+      if (rcpSearch.trim()) params.set('q', rcpSearch.trim())
+      const qs = params.toString() ? `?${params.toString()}` : ''
+      const res = await apiRequest(`/api/finance/receipts/${qs}`)
+      setReceiptsData({
+        receipts: res.receipts || [],
+        total_amount: res.total_amount || '0.00',
+      })
+    } catch (err) {
+      setPopup({ type: 'error', title: 'Receipts Error', message: err.message })
+    } finally {
+      setReceiptsLoading(false)
+    }
+  }, [selectedTermId, rcpMethod, rcpSearch])
+
+  // Reload when the Receipts tab opens or a filter changes (search waits 300 ms after typing stops).
+  useEffect(() => {
+    if (tab !== 'receipts') return undefined
+    const timer = setTimeout(loadReceipts, rcpSearch ? 300 : 0)
+    return () => clearTimeout(timer)
+  }, [tab, loadReceipts, rcpSearch])
 
   async function openPaymentDrawer(inv) {
     setDrawerInvoice(inv)
@@ -425,6 +469,30 @@ export default function FinancePage() {
     } catch (err) {
       setPopup({ type: 'error', title: 'Action Failed', message: err.message })
     }
+  }
+
+  async function handleSendReceiptEmail(rcp) {
+    setSendingEmailId(rcp.id)
+    try {
+      const res = await apiRequest(`/api/finance/receipts/${rcp.id}/send-email/`, {
+        method: 'POST',
+      })
+      setPopup({ type: 'success', title: 'Email Sent', message: res.message })
+    } catch (err) {
+      setPopup({ type: 'error', title: 'Email Failed', message: err.message })
+    } finally {
+      setSendingEmailId(null)
+    }
+  }
+
+  function openReceiptDrawer(rcp) {
+    setDrawerReceipt(rcp)
+    setReceiptDrawerOpen(true)
+  }
+
+  function closeReceiptDrawer() {
+    setReceiptDrawerOpen(false)
+    setTimeout(() => setDrawerReceipt(null), 200)
   }
 
   if (loading && !data) {
@@ -658,6 +726,76 @@ export default function FinancePage() {
         </div>
       )}
 
+      {/* Receipt details drawer */}
+      {receiptDrawerOpen && drawerReceipt && (
+        <div className="fixed inset-0 z-40 flex justify-end bg-black/40">
+          <div className="fixed inset-0" onClick={closeReceiptDrawer} aria-hidden="true" />
+          <aside className="relative z-10 h-full w-full max-w-md overflow-y-auto bg-white p-6 shadow-2xl">
+            <div className="flex items-start justify-between border-b border-slate-200 pb-4">
+              <div>
+                <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
+                  Receipt
+                </div>
+                <h2 className="mt-1 text-xl font-bold text-slate-900">
+                  {drawerReceipt.receipt_number || `#${drawerReceipt.id}`}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={closeReceiptDrawer}
+                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+              >
+                Close
+              </button>
+            </div>
+
+            <dl className="mt-4 space-y-3 text-sm">
+              {[
+                ['Student', drawerReceipt.student_name],
+                ['Admission No.', drawerReceipt.registration_number],
+                ['Class', drawerReceipt.class_arm_name || drawerReceipt.class_name || drawerReceipt.class_label],
+                ['Invoice', drawerReceipt.invoice_number],
+                ['Date', fmtDate(drawerReceipt.paid_at || drawerReceipt.date || drawerReceipt.created_at)],
+                ['Method', drawerReceipt.method_display || drawerReceipt.method],
+                ['Reference', drawerReceipt.reference],
+                ['Received by', drawerReceipt.received_by || drawerReceipt.recorded_by],
+              ]
+                .filter(([, v]) => v)
+                .map(([label, value]) => (
+                  <div key={label} className="flex justify-between gap-4 border-b border-slate-100 pb-2">
+                    <dt className="text-slate-500">{label}</dt>
+                    <dd className="text-right font-medium text-slate-900">{value}</dd>
+                  </div>
+                ))}
+              <div className="flex justify-between gap-4 rounded-lg bg-emerald-50 p-3">
+                <dt className="font-medium text-emerald-800">Amount paid</dt>
+                <dd className="text-lg font-bold text-emerald-800">{drawerReceipt.amount}</dd>
+              </div>
+            </dl>
+
+            <div className="mt-6 flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              >
+                Print
+              </button>
+              {canManage && (
+                <button
+                  type="button"
+                  disabled={sendingEmailId === drawerReceipt.id}
+                  onClick={() => handleSendReceiptEmail(drawerReceipt)}
+                  className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {sendingEmailId === drawerReceipt.id ? 'Sending...' : 'Send by email'}
+                </button>
+              )}
+            </div>
+          </aside>
+        </div>
+      )}
+
       {/* Header & Term Selector */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
@@ -691,6 +829,7 @@ export default function FinancePage() {
       <div className="flex flex-wrap gap-2 border-b border-slate-200 pb-3">
         {[
           { id: 'invoices', label: 'Invoices' },
+          { id: 'receipts', label: 'Receipts' },
           { id: 'overview', label: 'Summary' },
           { id: 'fees', label: 'Fee Structures' },
           { id: 'access', label: 'Result Access Control' },
@@ -796,6 +935,107 @@ export default function FinancePage() {
                         >
                           Record Payment
                         </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* RECEIPTS TAB */}
+      {tab === 'receipts' && (
+        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+            <select
+              value={rcpMethod}
+              onChange={(e) => setRcpMethod(e.target.value)}
+              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="">All Methods</option>
+              {data?.payment_methods?.map((pm) => (
+                <option key={pm.value} value={pm.value}>
+                  {pm.label}
+                </option>
+              ))}
+            </select>
+            <input
+              type="text"
+              value={rcpSearch}
+              onChange={(e) => setRcpSearch(e.target.value)}
+              placeholder="Search student, receipt no., reference..."
+              className="rounded-lg border border-slate-300 px-3 py-2 text-sm sm:col-span-2"
+            />
+            <div className="rounded-lg bg-emerald-50 px-3 py-2 text-right">
+              <div className="text-[11px] text-emerald-700">Total received</div>
+              <div className="text-base font-bold text-emerald-800">{receiptsData.total_amount}</div>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200 text-sm">
+              <thead className="bg-slate-50">
+                <tr>
+                  <th className="px-3 py-2.5 text-left font-semibold text-slate-700">Receipt</th>
+                  <th className="px-3 py-2.5 text-left font-semibold text-slate-700">Student</th>
+                  <th className="px-3 py-2.5 text-left font-semibold text-slate-700">Date</th>
+                  <th className="px-3 py-2.5 text-left font-semibold text-slate-700">Method</th>
+                  <th className="px-3 py-2.5 text-right font-semibold text-slate-700">Amount</th>
+                  <th className="px-3 py-2.5 text-right font-semibold text-slate-700">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {receiptsLoading && receiptsData.receipts.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
+                      Loading receipts...
+                    </td>
+                  </tr>
+                ) : receiptsData.receipts.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="px-3 py-6 text-center text-slate-500">
+                      No receipts match the selected filters.
+                    </td>
+                  </tr>
+                ) : (
+                  receiptsData.receipts.map((r) => (
+                    <tr key={r.id} className="hover:bg-slate-50">
+                      <td className="px-3 py-2.5 font-mono text-xs text-slate-700">
+                        {r.receipt_number || `#${r.id}`}
+                      </td>
+                      <td className="px-3 py-2.5">
+                        <div className="font-medium text-slate-900">{r.student_name}</div>
+                        <div className="text-xs text-slate-500">
+                          {r.class_arm_name || r.class_name || r.class_label}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-600">
+                        {fmtDate(r.paid_at || r.date || r.created_at)}
+                      </td>
+                      <td className="px-3 py-2.5 text-slate-600">{r.method_display || r.method}</td>
+                      <td className="px-3 py-2.5 text-right font-semibold text-emerald-700">
+                        {r.amount}
+                      </td>
+                      <td className="space-x-2 px-3 py-2.5 text-right whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => openReceiptDrawer(r)}
+                          className="rounded border border-slate-300 px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                        >
+                          View
+                        </button>
+                        {canManage && (
+                          <button
+                            type="button"
+                            disabled={sendingEmailId === r.id}
+                            onClick={() => handleSendReceiptEmail(r)}
+                            className="rounded bg-slate-900 px-2.5 py-1 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+                          >
+                            {sendingEmailId === r.id ? 'Sending...' : 'Email'}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))

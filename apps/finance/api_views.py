@@ -519,3 +519,122 @@ class ResultAccessControlAPIView(View):
             "blocked": control.blocked,
             "reason": control.reason,
         })
+
+
+
+
+def _serialize_receipt(receipt):
+    payment = receipt.payment
+    invoice = payment.invoice
+    student = invoice.student
+    arm = getattr(student, "class_arm", None)
+    user = getattr(student, "user", None)
+    guardian_email = (getattr(student, "guardian_email", "") or "").strip()
+    student_email = (getattr(user, "email", "") or "").strip()
+
+    return {
+        "id": receipt.id,
+        "receipt_number": receipt.receipt_number,
+        "issued_at": receipt.issued_at.strftime("%d %b %Y, %I:%M %p") if receipt.issued_at else "",
+        "payment_id": payment.id,
+        "amount": f"{payment.amount:.2f}",
+        "method": payment.method,
+        "method_display": payment.get_method_display(),
+        "reference": payment.reference or "",
+        "invoice_id": invoice.id,
+        "invoice_number": invoice.invoice_number,
+        "invoice_status": invoice.status,
+        "invoice_total": f"{invoice.total_amount:.2f}",
+        "invoice_paid": f"{invoice.amount_paid:.2f}",
+        "invoice_balance": f"{invoice.balance:.2f}",
+        "term_name": str(invoice.fee_structure.academic_term),
+        "session_name": str(invoice.fee_structure.academic_session),
+        "class_name": str(invoice.fee_structure.academic_class),
+        "class_arm_name": str(arm) if arm else str(invoice.fee_structure.academic_class),
+        "student_id": student.id,
+        "student_name": _student_name(student),
+        "registration_number": getattr(student, "registration_number", "") or "",
+        "guardian_name": (getattr(student, "guardian_name", "") or "").strip(),
+        "guardian_email": guardian_email,
+        "student_email": student_email,
+        "recipient_email": guardian_email or student_email,
+    }
+
+
+@method_decorator(login_required, name="dispatch")
+class ReceiptListAPIView(View):
+    def get(self, request):
+        session = _get_active_session()
+        if not session:
+            return JsonResponse(
+                {"error": "No active academic session has been set."}, status=400
+            )
+
+        qs = Receipt.objects.filter(
+            payment__invoice__fee_structure__academic_session=session,
+        ).select_related(
+            "payment",
+            "payment__invoice",
+            "payment__invoice__student__user",
+            "payment__invoice__student__class_arm",
+            "payment__invoice__student__class_arm__academic_class",
+            "payment__invoice__fee_structure__academic_session",
+            "payment__invoice__fee_structure__academic_term",
+            "payment__invoice__fee_structure__academic_class",
+        ).prefetch_related(
+            "payment__invoice__items",
+            "payment__invoice__payments",
+        )
+
+        if request.user.role == User.Role.STUDENT:
+            qs = qs.filter(payment__invoice__student__user=request.user)
+
+        term_id = (request.GET.get("term") or "").strip()
+        method = (request.GET.get("method") or "").strip()
+        search = (request.GET.get("q") or "").strip()
+
+        if term_id:
+            qs = qs.filter(payment__invoice__fee_structure__academic_term_id=term_id)
+        if method:
+            qs = qs.filter(payment__method=method)
+        if search:
+            qs = qs.filter(
+                Q(receipt_number__icontains=search)
+                | Q(payment__invoice__invoice_number__icontains=search)
+                | Q(payment__reference__icontains=search)
+                | Q(payment__invoice__student__registration_number__icontains=search)
+                | Q(payment__invoice__student__user__first_name__icontains=search)
+                | Q(payment__invoice__student__user__last_name__icontains=search)
+            )
+
+        receipts = list(qs.order_by("-issued_at", "-id"))
+        total_amount = sum(
+            (r.payment.amount for r in receipts), Decimal("0.00")
+        )
+
+        return JsonResponse({
+            "total_amount": f"{total_amount:.2f}",
+            "receipts": [_serialize_receipt(r) for r in receipts],
+        })
+
+
+@method_decorator(login_required, name="dispatch")
+class ReceiptSendEmailAPIView(View):
+    def post(self, request, receipt_id):
+        if not _is_finance_staff(request.user):
+            return JsonResponse({"error": "Permission denied."}, status=403)
+
+        receipt = get_object_or_404(
+            Receipt.objects.select_related(
+                "payment__invoice__student__user",
+                "payment__invoice__fee_structure__academic_session",
+                "payment__invoice__fee_structure__academic_term",
+            ),
+            pk=receipt_id,
+        )
+
+        ok, message = send_payment_receipt_email(receipt)
+        return JsonResponse(
+            {"ok": ok, "message": message},
+            status=200 if ok else 400,
+        )
