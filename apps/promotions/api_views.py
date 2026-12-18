@@ -329,16 +329,27 @@ class TransferDashboardAPIView(View):
 
         if source_arm_id:
             selected_arm = get_object_or_404(ClassArm, pk=source_arm_id)
-            students = [
+            
+            students_qs = (
+                Student.objects.filter(class_arm=selected_arm, active=True)
+                .select_related("user", "academic_class", "class_arm")
+                .order_by("user__last_name", "user__first_name", "admission_number")
+            )
+
+            students_data = [
                 {
                     "id": s.id,
-                    "admission_number": getattr(s, "admission_number", "") or getattr(s, "student_id", ""),
-                    "full_name": _student_name(s),
+                    "admission_number": s.admission_number,
+                    "name": s.user.get_full_name() if s.user else str(s),
+                    "academic_class_id": s.academic_class_id,
+                    "class_arm_id": s.class_arm_id,
                 }
-                for s in Student.objects.filter(class_arm=selected_arm, active=True).order_by(
-                    "last_name", "first_name"
-                )
+                for s in students_qs
             ]
+
+            return JsonResponse({"students": students_data})
+
+
 
         recent_transfers = [
             {
