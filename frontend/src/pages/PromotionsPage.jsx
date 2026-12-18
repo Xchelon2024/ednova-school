@@ -307,7 +307,7 @@ export default function PromotionsPage() {
   };
 
   return (
-    <div className="space-y-6 p-4 md:p-6">
+    <div className="space-y-6 p-4 text-slate-900 dark:text-slate-100 md:p-6">
       <StatusPopup popup={popup} onClose={() => setPopup(null)} />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

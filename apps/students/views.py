@@ -71,10 +71,19 @@ def get_active_term(academic_session):
     ).order_by("start_date").first()
 
 
+
+
+
+
+
 def auto_sync_student_subjects(student):
-    """Ensures a newly added student is linked to all existing ClassSubjects for their class."""
+    """Ensures a student is linked to all active ClassSubjects for their class."""
+    academic_class = student.academic_class or getattr(student.class_arm, "academic_class", None)
+    if not academic_class:
+        return
+
     class_subjects = ClassSubject.objects.filter(
-        academic_class=student.academic_class,
+        academic_class=academic_class,
         active=True,
     )
     existing_subject_ids = set(
@@ -90,7 +99,17 @@ def auto_sync_student_subjects(student):
     ]
 
     if new_mappings:
-        StudentSubject.objects.bulk_create(new_mappings)
+        StudentSubject.objects.bulk_create(new_mappings, ignore_conflicts=True)
+
+
+
+
+
+
+
+
+
+
 
 
 # -----------------------------------------------------------------------------
@@ -113,8 +132,13 @@ def student_dashboard(request):
     academic_session = get_active_session()
     current_term = get_active_term(academic_session)
 
-    # Registered Subjects
-    subjects = student.subjects.select_related("class_subject")
+    # Registered Subjects 
+    
+
+    subjects = ClassSubject.objects.filter(
+        academic_class=assignment.academic_class,
+        subject=assignment.subject,
+    ).first()
     subject_count = subjects.count()
 
     # Financial Information

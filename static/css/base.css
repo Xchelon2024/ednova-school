@@ -9,6 +9,27 @@
    not an app page — but reuses the same color values below.
 ===================================================== */
 
+
+
+
+
+
+.promotions-table,
+.promotions-table tbody tr,
+.promotions-table td,
+.promotions-table .list-group-item {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+.promotions-table td a:not(.btn),
+.promotions-table td .text-muted {
+  color: #334155;
+}
+
+
+
+
 :root {
   --sidebar-width: 280px;
   --sidebar-mini-width: 84px;

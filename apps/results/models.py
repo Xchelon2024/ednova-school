@@ -1,6 +1,6 @@
 from django.db import models
 from core.models import BaseModel
-from apps.academics.models import AcademicSession, AcademicTerm
+from apps.academics.models import AcademicSession, AcademicTerm, ClassSubject
 
 
 from apps.staff.models import Staff
@@ -70,7 +70,7 @@ class Result(BaseModel):
     )
 
     student_subject = models.ForeignKey(
-        StudentSubject,
+        ClassSubject,
         on_delete=models.CASCADE,
     )
 

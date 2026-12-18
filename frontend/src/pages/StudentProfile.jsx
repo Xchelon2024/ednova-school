@@ -189,19 +189,29 @@ export default function StudentProfile() {
           </Section>
         </div>
 
-        <Section title={`Subjects (${s.subjects.length})`} className="lg:col-span-2">
-          {s.subjects.length === 0 ? (
-            <p className="text-muted">No subjects are registered for this student yet.</p>
-          ) : (
-            <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
-              {s.subjects.map((sub) => (
-                <li key={sub.id} className="flex items-baseline justify-between gap-3 border-b border-rule py-2">
-                  <span className="font-semibold">{sub.name}</span>
-                  <span className="tnum text-sm text-muted">{sub.code}{!sub.compulsory && ' · optional'}</span>
-                </li>
-              ))}
-            </ul>
-          )}
+        <Section title={`Subjects (${s.subjects?.length || 0})`} className="lg:col-span-2">
+       <Section title={`Subjects (${s.subjects?.length || 0})`} className="lg:col-span-2">
+  {!s.subjects?.length ? (
+    <p className="text-muted">
+      No subjects assigned to this student's class.
+    </p>
+  ) : (
+    <ul className="grid gap-x-6 sm:grid-cols-2 lg:grid-cols-3">
+      {s.subjects.map((sub) => (
+        <li
+          key={sub.id}
+          className="flex items-baseline justify-between gap-3 border-b border-rule py-2"
+        >
+          <span className="font-semibold">{sub.name}</span>
+          <span className="tnum text-sm text-muted">
+            {sub.code}
+            {!sub.is_compulsory && ' · optional'}
+          </span>
+        </li>
+      ))}
+    </ul>
+  )}
+</Section>
         </Section>
       </div>
     </div>

@@ -310,3 +310,17 @@ body[data-background-color="dark"] .demo-icon .icon-class {
     right: -85%; } }
 
 /*# sourceMappingURL=demo.css.map */
+
+
+.promotions-table,
+.promotions-table tbody tr,
+.promotions-table td,
+.promotions-table .list-group-item {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+.promotions-table td a:not(.btn),
+.promotions-table td .text-muted {
+  color: #334155;
+}

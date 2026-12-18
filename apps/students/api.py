@@ -4,7 +4,7 @@ from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
-from apps.academics.models import AcademicClass, ClassArm
+from apps.academics.models import AcademicClass, ClassArm, ClassSubject
 from apps.accounts.api_permissions import api_role_required
 from apps.accounts.models import User
 
@@ -134,25 +134,26 @@ def student_list_api(request):
 def student_detail_api(request, pk):
     try:
         s = (
-            Student.objects.select_related("user", "academic_class", "class_arm", "academic_session")
-            .prefetch_related("subjects__class_subject__subject")
-            .get(pk=pk)
+            Student.objects.select_related("user", "academic_class", "class_arm", "academic_session").get(pk=pk)
         )
     except Student.DoesNotExist:
         return JsonResponse({"error": "Student not found."}, status=404)
 
-    subjects = sorted(
-        (
-            {
-                "id": ss.id,
-                "name": ss.class_subject.subject.name,
-                "code": ss.class_subject.subject.code,
-                "compulsory": ss.class_subject.is_compulsory,
-            }
-            for ss in s.subjects.all()
-        ),
-        key=lambda x: x["name"],
-    )
+    
+    subjects = [
+    {
+        "id": cs.id,
+        "name": cs.subject.name,
+        "code": cs.subject.code,
+        "is_compulsory": cs.is_compulsory,
+        "active": cs.active,
+    }
+    for cs in ClassSubject.objects.filter(
+        academic_class=s.academic_class,
+        active=True,
+    ).select_related("subject").order_by("subject__name")
+]
+    
 
     data = _row(s)
     data.update(
