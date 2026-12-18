@@ -66,6 +66,20 @@ function StatusPopup({ popup, onClose }) {
   );
 }
 
+
+
+const studentName = (s) =>
+  s.full_name ||
+  s.name ||
+  s.student_name ||
+  [s.first_name, s.last_name].filter(Boolean).join(" ") ||
+  "(no name)";
+
+
+
+
+
+
 export default function PromotionsPage() {
   const [section, setSection] = useState("manage"); // "manage" | "criteria" | "transfer"
   const [sessionName, setSessionName] = useState("");
@@ -479,7 +493,7 @@ export default function PromotionsPage() {
                           />
                         </td>
                         <td className="px-4 py-3">
-                          <div className="font-medium">{s.full_name}</div>
+                          <div className="font-medium">{studentName(s)}</div>
                           {s.admission_number && (
                             <div className="text-xs text-slate-500">
                               {s.admission_number}
@@ -778,7 +792,7 @@ export default function PromotionsPage() {
                             }))
                           }
                         />
-                        <span>{st.full_name}</span>
+                        <span>{studentName(st)}</span>
                       </span>
                       {st.admission_number && (
                         <span className="text-xs text-slate-500">
