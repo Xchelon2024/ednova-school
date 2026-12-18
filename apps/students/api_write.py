@@ -4,6 +4,8 @@ from django.http import JsonResponse
 from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_POST
+import logging
+
 
 from apps.academics.models import AcademicClass, AcademicSession, ClassArm
 from apps.accounts.api_permissions import api_role_required
@@ -24,7 +26,7 @@ FORM_FIELDS = [
     "guardian_address", "guardian_relationship",
 ]
 
-
+logger = logging.getLogger(__name__)
 def _choices(field):
     return [{"value": v, "label": str(l)} for v, l in Student._meta.get_field(field).flatchoices]
 
@@ -242,7 +244,12 @@ def bulk_import_api(request):
     imported, skipped = 0, []
     for r in checked:
         if r["errors"]:
-            skipped.append({"row": r["row"], "name": r["name"], "errors": r["errors"]})
+            skipped.append({
+                "row": r["row"],
+                "name": r["name"],
+                "email": r.get("email", ""),
+                "errors": r["errors"],
+            })
             continue
         try:
             with transaction.atomic():
@@ -254,6 +261,12 @@ def bulk_import_api(request):
                     class_arm=arm,
                 )
             imported += 1
-        except Exception:
-            skipped.append({"row": r["row"], "name": r["name"], "errors": ["Could not be saved. Try this row again."]})
+        except Exception as exc:
+            logger.exception("Bulk import failed for row %s", r["row"])
+            skipped.append({
+                "row": r["row"],
+                "name": r["name"],
+                "email": r["data"]["email"],
+                "errors": [f"Could not be saved: {type(exc).__name__}: {str(exc)[:160]}"],
+            })
     return JsonResponse({"imported": imported, "skipped": skipped})
