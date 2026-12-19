@@ -71,6 +71,19 @@ function nairaShort(n) {
   return '₦' + Math.round(n)
 }
 
+// Works out Paid / Partially Paid / Unpaid from the amounts, so the badge is right
+// even if the server's stored "status" has not been refreshed after a payment.
+function invoiceStatus(inv) {
+  const total = num(inv.total_amount)
+  const paid = num(inv.amount_paid)
+  const balance = inv.balance !== undefined ? num(inv.balance) : Math.max(total - paid, 0)
+  if (total > 0 && balance <= 0) return 'paid'
+  if (paid > 0) return 'partial'
+  return 'unpaid'
+}
+
+const STATUS_LABELS = { paid: 'Paid', partial: 'Partially Paid', unpaid: 'Unpaid' }
+
 function fmtDate(v) {
   if (!v) return '—'
   const d = new Date(v)
@@ -88,13 +101,7 @@ function buildFinanceStats(invoices) {
     const total = num(inv.total_amount)
     const paid = num(inv.amount_paid)
     const balance = inv.balance !== undefined ? num(inv.balance) : Math.max(total - paid, 0)
-    const status = counts[inv.status] !== undefined
-      ? inv.status
-      : balance <= 0
-        ? 'paid'
-        : paid > 0
-          ? 'partial'
-          : 'unpaid'
+    const status = invoiceStatus(inv)
     counts[status] += 1
 
     const label = inv.class_arm_name || inv.class_name || 'No class'
@@ -529,7 +536,7 @@ export default function FinancePage() {
       const armKey = String(inv.class_arm_id || inv.class_arm_name || inv.class_name || '')
       if (armKey !== invArmId) return false
     }
-    if (invStatus && inv.status !== invStatus) return false
+    if (invStatus && invoiceStatus(inv) !== invStatus) return false
     if (invSearch.trim()) {
       const q = invSearch.trim().toLowerCase()
       const hay = `${inv.invoice_number} ${inv.student_name} ${inv.registration_number}`.toLowerCase()
@@ -925,7 +932,7 @@ export default function FinancePage() {
                         {inv.amount_paid}
                       </td>
                       <td className="px-3 py-2.5 text-center">
-                        <StatusBadge status={inv.status} label={inv.status_display} />
+                        <StatusBadge status={invoiceStatus(inv)} label={STATUS_LABELS[invoiceStatus(inv)]} />
                       </td>
                       <td className="px-3 py-2.5 text-right">
                         <button

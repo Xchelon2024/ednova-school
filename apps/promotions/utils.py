@@ -39,14 +39,19 @@ def evaluate_student_annual_promotion(student, session, subject_results=None):
         active=True
     ).select_related('subject')
 
-    # 3. Pull all results recorded for this student in the entire session
+    
+
+
+
+    # Before (example of the swapped/wrong arg):
+    results = Result.objects.filter(student, session)  # or class_subject=student
+
+    # After:
     results = Result.objects.filter(
-        student_subject__student=student,
-        result_sheet__academic_session=session,
-    ).select_related(
-        "student_subject__class_subject__subject",
-        "result_sheet__academic_term"
+        student=student,
+        academic_session=session,  # match your actual Result FK field names
     )
+
 
     # Map raw results per subject and term
     # Structure: { subject_id: { 'first': Decimal, 'second': Decimal, 'third': Decimal } }
