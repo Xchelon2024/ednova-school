@@ -4,6 +4,7 @@ from django.db.models import Sum
 from apps.results.models import Result
 from apps.academics.models import ClassSubject
 from .models import PromotionCriteria, CoreSubjectCriterion
+from apps.results.models import ResultSheet
 
 def evaluate_student_annual_promotion(student, session, subject_results=None):
     """
@@ -39,18 +40,30 @@ def evaluate_student_annual_promotion(student, session, subject_results=None):
         active=True
     ).select_related('subject')
 
+    # 3. Pull all results recorded for this student in the entire session
+   
+
     
 
+    
 
+    sheet_ids = ResultSheet.objects.filter(
+        academic_session=session,
+        teacher_subject__academic_class=class_arm.academic_class,
+    ).values_list("id", flat=True)
 
-    # Before (example of the swapped/wrong arg):
-    results = Result.objects.filter(student, session)  # or class_subject=student
-
-    # After:
-    results = Result.objects.filter(
-        student=student,
-        academic_session=session,  # match your actual Result FK field names
+    results = (
+        Result.objects.filter(
+            result_sheet_id__in=sheet_ids,
+            student_subject__in=class_subjects,
+        )
+        .select_related(
+            "student_subject__subject",
+            "result_sheet__academic_term",
+        )
     )
+
+
 
 
     # Map raw results per subject and term
