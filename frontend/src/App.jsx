@@ -27,12 +27,17 @@ import AcademicsPage from './pages/AcademicsPage'
 import FinancePage from './pages/FinancePage'
 import ReportsPage from './pages/ReportsPage'  
 
+import FloatingCtaBadge from "./components/FloatingCtaBadge";
+
+
+
 
 // Modules already rebuilt in React. Everything else shows a stand-in that links to the current page.
 const built = { '/students': Students, '/attendance': Attendance, '/staff': Staff, '/my-classes': MyClasses, '/promotions': PromotionsPage, '/messages': MessagesPage, '/results': ResultsPage,'/academics': AcademicsPage, '/finance': FinancePage, '/reports': ReportsPage}
 
 export default function App() {
   return (
+    <>
     <Routes>
       <Route path="/login" element={<Login />} />
       <Route element={<RequireAuth />}>
@@ -146,5 +151,8 @@ export default function App() {
         </Route>
       </Route>
     </Routes>
+
+       <FloatingCtaBadge />
+    </>
   )
 }
