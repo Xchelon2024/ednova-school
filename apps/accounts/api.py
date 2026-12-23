@@ -13,6 +13,7 @@ from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
 
 from apps.accounts.models import User
+from apps.accounts.policy import google_enabled, google_required_for
 
 MAX_FAILED_ATTEMPTS = 5
 LOCKOUT_SECONDS = 15 * 60
@@ -37,7 +38,11 @@ def _user_json(user):
 def me_api(request):
     """Who is signed in? Also hands the browser its CSRF cookie."""
     user = request.user
-    return JsonResponse({"user": _user_json(user) if user.is_authenticated else None})
+    
+    return JsonResponse({
+       "user": _user_json(user) if user.is_authenticated else None,
+       "googleEnabled": google_enabled(),
+   })
 
 
 @require_POST
@@ -60,6 +65,13 @@ def login_api(request):
     # Same rule as the current login page: username first, then email.
     user = authenticate(request, username=login_input, password=password)
     account = None
+    if account and account.is_active and account.check_password(password) and google_required_for(account):
+           return JsonResponse(
+               {"error": "Staff sign in with Google. Press the Sign in with Google button instead.",
+                "code": "use_google"},
+               status=403,
+           )
+    
     if user is None:
         account = User.objects.filter(email__iexact=login_input).first()
         if account:

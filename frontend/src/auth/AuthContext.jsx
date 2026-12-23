@@ -5,13 +5,13 @@ const AuthContext = createContext(null)
 
 export function AuthProvider({ children }) {
   // status: loading, authed, anon, or error (server not reachable)
-  const [state, setState] = useState({ status: 'loading', user: null })
+  const [state, setState] = useState({ status: 'loading', user: null, googleEnabled: false })
 
   const fetchMe = useCallback(
     () =>
       api('/auth/me/')
-        .then((d) => setState({ status: d.user ? 'authed' : 'anon', user: d.user }))
-        .catch(() => setState({ status: 'error', user: null })),
+        .then((d) => setState({ status: d.user ? 'authed' : 'anon', user: d.user, googleEnabled: !!d.googleEnabled }))
+        .catch(() => setState((s) => ({ ...s, status: 'error', user: null }))),
     [],
   )
 
@@ -20,13 +20,13 @@ export function AuthProvider({ children }) {
   }, [fetchMe])
 
   const reload = useCallback(() => {
-    setState({ status: 'loading', user: null })
+    setState((s) => ({ ...s, status: 'loading', user: null }))
     fetchMe()
   }, [fetchMe])
 
   const login = useCallback(async (loginName, password) => {
     const d = await api('/auth/login/', { method: 'POST', body: { login: loginName, password } })
-    setState({ status: 'authed', user: d.user })
+    setState((s) => ({ ...s, status: 'authed', user: d.user }))
     return d.user
   }, [])
 
@@ -34,7 +34,7 @@ export function AuthProvider({ children }) {
     try {
       await api('/auth/logout/', { method: 'POST' })
     } finally {
-      setState({ status: 'anon', user: null })
+      setState((s) => ({ ...s, status: 'anon', user: null }))
     }
   }, [])
 

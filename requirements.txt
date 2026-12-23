@@ -121,3 +121,6 @@ whitenoise==6.6.0
 wsproto==1.2.0
 xhtml2pdf==0.2.15
 zopfli==0.2.3.post1
+google-auth>=2.30
+requests>=2.31
+

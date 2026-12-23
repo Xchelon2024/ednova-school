@@ -57,7 +57,7 @@ urlpatterns = [
     path("api/finance/", include("apps.finance.api_urls")),
     path("api/reports/", include("apps.reports.api_urls")),
     path("api/dashboard/", include("apps.dashboard.api_urls")),
-
+    path("api/staff-attendance/", include("apps.staff_attendance.api_urls")),
 
 ]
 

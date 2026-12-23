@@ -10,6 +10,7 @@ import {
   Wallet,
   FileText,
   Settings,
+  Mail, Clock,
 } from 'lucide-react'
 import { ADMINS, ATTENDANCE_ROLES, LEADERS, MONEY, STAFF_MANAGERS, STUDENT_VIEWERS, TEACHING } from './auth/roles'
 
@@ -44,8 +45,27 @@ export const navGroups = [
         blurb: 'Enter scores, check progress and publish result sheets.',
         planned: ['Score entry grid for each subject', 'Class result sheets', 'Domain and behaviour assessments'],
       },
+
       {
-        to: '/messages',
+        to: '/staff-messages', roles: TEACHING,
+        label: 'Staff messages',
+        icon: Mail,
+        legacy: '/messages/',
+        blurb: 'Messages between the school office and teachers.',
+        planned: [],
+      },
+      {
+        to: '/clock-in', roles: [...LEADERS, 'TEACHER', 'ACCOUNTANT'],
+        label: 'Clock in',
+        icon: Clock,
+        legacy: '/staff/',
+        blurb: 'Staff arrival and departure times.',
+        planned: [],
+      },
+
+
+      {
+        to: '/messages', roles: [...ADMINS, 'STUDENT'],
         label: 'Messages',
         icon: MessageSquare,
         legacy: '/messages/',

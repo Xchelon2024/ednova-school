@@ -62,6 +62,9 @@ INSTALLED_APPS = [
     'apps.promotions',
     'apps.communications',
     'django_vite',
+    'apps.staff_attendance'
+
+
 ]
 
 MIDDLEWARE = [
@@ -137,7 +140,7 @@ LOGOUT_REDIRECT_URL = "accounts:login"
 
 LANGUAGE_CODE = 'en-us'
 
-TIME_ZONE = 'UTC'
+TIME_ZONE = "Africa/Lagos"
 
 USE_I18N = True
 
@@ -192,3 +195,19 @@ LOGGING = {
         "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
     },
 }
+
+
+
+AUTHENTICATION_BACKENDS = [
+    "apps.accounts.backends.PasswordBackend",
+    "apps.accounts.backends.GoogleBackend",
+]
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+GOOGLE_ALLOWED_DOMAIN = os.environ.get("GOOGLE_ALLOWED_DOMAIN", "")   # optional, e.g. yourschool.edu.ng
+GOOGLE_ENFORCE_STAFF = os.environ.get("GOOGLE_ENFORCE_STAFF", "1") != "0"
+# Needed behind Render's proxy so the redirect address is https:
+SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+
+STAFF_CLOCK_START = "07:30"
+STAFF_CLOCK_GRACE_MINUTES = 20

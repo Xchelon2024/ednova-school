@@ -1,11 +1,38 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { Navigate, useLocation } from 'react-router'
 import { Eye, EyeOff } from 'lucide-react'
 import { useAuth } from '../auth/AuthContext'
 import { Splash } from '../auth/Guards'
 
+const GOOGLE_ERRORS = {
+  no_account: 'This Google account is not registered at the school. Ask the school office to add this exact email address to your staff profile.',
+  not_staff: 'Students sign in with their username and password, not with Google.',
+  cancelled: 'Google sign-in was cancelled. Press the button to try again.',
+  state: 'That sign-in took too long or was opened twice. Please press the button and try again.',
+  failed: 'Google sign-in did not work. Check your internet and try again.',
+  unverified: 'Google says this email address is not verified. Use a verified Google account.',
+  inactive: 'This account has been switched off. Please see the school office.',
+  duplicate: 'More than one account uses this email. Please see the school office.',
+  domain: 'Please use your school Google account, not a personal one.',
+  not_configured: 'Google sign-in is not set up yet. Please see the school office.',
+}
+
+function GoogleG() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17.5z" />
+      <path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z" />
+      <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.5-5.8c-2.1 1.4-4.8 2.3-8.4 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z" />
+    </svg>
+  )
+}
+
 export default function Login() {
-  const { status, login } = useAuth()
+  const { status, login, googleEnabled } = useAuth()
+  const [params] = useSearchParams()
+  const googleError = GOOGLE_ERRORS[params.get('google_error')] || ''
   const location = useLocation()
   const [name, setName] = useState('')
   const [password, setPassword] = useState('')
@@ -59,6 +86,25 @@ export default function Login() {
             <span className="font-display text-2xl font-bold">EdNova</span>
           </div>
           <h1 className="text-4xl font-bold">Log in</h1>
+
+          {googleError && !error && (
+            <p role="alert" className="mt-6 rounded-lg border-2 border-alert bg-alert/10 px-4 py-4 text-lg font-bold text-alert">
+              {googleError}
+            </p>
+          )}
+
+          {googleEnabled && (
+            <>
+              <a
+                href="/api/auth/google/start/"
+                className="mt-8 flex h-12 w-full items-center justify-center gap-3 rounded-lg border border-rule bg-surface font-bold text-ink hover:bg-paper"
+              >
+                <GoogleG /> Staff: sign in with Google
+              </a>
+              <p className="mt-8 font-bold">Students</p>
+              <p className="text-muted">Use the username and password the school gave you.</p>
+            </>
+          )}
 
           {error && (
             <p role="alert" className="mt-6 rounded-lg border border-alert/40 bg-alert/10 px-4 py-3 font-bold text-alert">

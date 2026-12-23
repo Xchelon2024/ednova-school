@@ -1,6 +1,8 @@
 import { NavLink } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 import { navGroups, settingsItem } from '../nav'
+import { TEACHING } from '../auth/roles'
+import { useStaffUnread } from '../hooks/useStaffUnread'
 
 function Logo() {
   return (
@@ -19,7 +21,7 @@ function Logo() {
   )
 }
 
-function Item({ item, onNavigate }) {
+function Item({ item, onNavigate, badge = 0 }) {
   const Icon = item.icon
   return (
     <NavLink
@@ -36,6 +38,12 @@ function Item({ item, onNavigate }) {
         <>
           <Icon size={18} aria-hidden="true" />
           <span className={isActive ? 'marker font-bold' : ''}>{item.label}</span>
+          {badge > 0 && (
+            <span className="ml-auto rounded-full bg-mark px-2 text-sm font-bold text-mark-ink">
+              {badge}
+              <span className="sr-only"> unread</span>
+            </span>
+          )}
         </>
       )}
     </NavLink>
@@ -44,6 +52,7 @@ function Item({ item, onNavigate }) {
 
 export default function Sidebar({ open, onNavigate }) {
   const { can } = useAuth()
+  const unread = useStaffUnread(can(TEACHING))
   const groups = navGroups
     .map((g) => ({ ...g, items: g.items.filter((i) => can(i.roles)) }))
     .filter((g) => g.items.length > 0)
@@ -63,7 +72,7 @@ export default function Sidebar({ open, onNavigate }) {
             <ul className="space-y-0.5">
               {group.items.map((item) => (
                 <li key={item.to}>
-                  <Item item={item} onNavigate={onNavigate} />
+                  <Item item={item} onNavigate={onNavigate} badge={item.to === '/staff-messages' ? unread : 0} />
                 </li>
               ))}
             </ul>

@@ -97,6 +97,9 @@ def build_class_cards(class_arm, session, term, *, published_only=True, only_ids
     assessments = list(AssessmentType.objects.filter(active=True).order_by("order"))
     max_total = sum((Decimal(str(a.score)) for a in assessments), Decimal("0")) or Decimal("100")
 
+    print("DEBUG students:", [(s.id, type(s)) for s in students[:2]])
+    print("DEBUG session/term:", type(session), type(term))
+
     results = Result.objects.filter(
         student_subject__student__in=students,
         result_sheet__academic_session=session,

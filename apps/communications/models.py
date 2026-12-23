@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from .staff_models import StaffMessage, StaffThread  # noqa: E402,F401
 
 
 class MessageThread(models.Model):
