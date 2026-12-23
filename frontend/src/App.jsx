@@ -26,17 +26,18 @@ import ResultsPage from './pages/ResultsPage'
 import AcademicsPage from './pages/AcademicsPage'
 import FinancePage from './pages/FinancePage'
 import ReportsPage from './pages/ReportsPage'  
-
-
-import FloatingCtaBadge from "./components/FloatingCtaBadge";
-
 import StaffMessagesPage from './pages/StaffMessagesPage'
 import ClockInPage from './pages/ClockInPage'
 
 
-// Modules already rebuilt in React. Everything else shows a stand-in that links to the current page.
-const built = { '/students': Students,  '/pages/StaffMessagesPage': StaffMessagesPage, '/pages/ClockInPage': ClockInPage,  '/attendance': Attendance, '/staff': Staff, '/my-classes': MyClasses, '/promotions': PromotionsPage, '/messages': MessagesPage, '/results': ResultsPage,'/academics': AcademicsPage, '/finance': FinancePage, '/reports': ReportsPage}
+import FloatingCtaBadge from "./components/FloatingCtaBadge";
 
+
+
+
+// Modules already rebuilt in React. Everything else shows a stand-in that links to the current page.
+
+const built = { '/students': Students, '/attendance': Attendance, '/staff': Staff, '/my-classes': MyClasses, '/promotions': PromotionsPage, '/messages': MessagesPage, '/results': ResultsPage, '/academics': AcademicsPage, '/finance': FinancePage, '/reports': ReportsPage, '/staff-messages': StaffMessagesPage, '/clock-in': ClockInPage }
 export default function App() {
   return (
     <>
