@@ -55,10 +55,11 @@ def evaluate_student_annual_promotion(student, session, subject_results=None):
     results = (
         Result.objects.filter(
             result_sheet_id__in=sheet_ids,
-            student_subject__in=class_subjects,
+            student_subject__student=student,  # this student's scores only
+            student_subject__class_subject__in=class_subjects,
         )
         .select_related(
-            "student_subject__subject",
+            "student_subject__class_subject__subject",
             "result_sheet__academic_term",
         )
     )

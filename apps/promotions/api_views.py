@@ -36,7 +36,7 @@ def _arm_data(arm):
 
 
 def _student_name(student):
-    return getattr(student, "full_name", None) or student.get_full_name()
+    return student.full_name or student.user.username
 
 
 @method_decorator(
@@ -278,12 +278,9 @@ class BulkPromoteAPIView(View):
 
                 elif action == "PROMOTE":
                     if not target_arm_id:
-                        return JsonResponse(
-                            {
-                                "error": f"Target class arm is required to promote {_student_name(student)}."
-                            },
-                            status=400,
-                        )
+                        message = f"Target class arm is required to promote {_student_name(student)}."
+                        transaction.set_rollback(True)  # undo the students already moved
+                        return JsonResponse({"error": message}, status=400)
                     target_arm = get_object_or_404(
                         ClassArm.objects.select_related("academic_class"), pk=target_arm_id
                     )
@@ -301,6 +298,7 @@ class BulkPromoteAPIView(View):
                     )
                     promoted_count += 1
                 else:
+                    transaction.set_rollback(True)
                     return JsonResponse(
                         {"error": f"Unsupported action '{action}'."}, status=400
                     )
