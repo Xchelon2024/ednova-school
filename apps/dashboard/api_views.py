@@ -18,6 +18,7 @@ from apps.finance.models import Invoice, InvoiceItem, Payment
 from apps.results.grading import GRADE_SCALE
 from apps.results.models import Result, ResultSheet
 from apps.staff.models import Staff
+from apps.students.access import visible_students
 from apps.students.models import Student
 
 
@@ -48,9 +49,10 @@ class DashboardOverviewAPIView(View):
             else None
         )
 
-        total_students = Student.objects.filter(active=True).count()
+        mine = visible_students(request.user)  # teachers: own class only
+        total_students = mine.filter(active=True).count()
         session_students = (
-            Student.objects.filter(active=True, academic_session=current_session).count()
+            mine.filter(active=True, academic_session=current_session).count()
             if current_session
             else 0
         )
@@ -58,7 +60,7 @@ class DashboardOverviewAPIView(View):
 
         class_arm_population = (
             list(
-                Student.objects.filter(active=True, academic_session=current_session)
+                mine.filter(active=True, academic_session=current_session)
                 .values("class_arm__id", "class_arm__name", "academic_class__name")
                 .annotate(student_count=Count("id"))
                 .order_by("academic_class__name", "class_arm__name")
@@ -217,6 +219,7 @@ class DashboardOverviewAPIView(View):
                 academic_session=current_session,
                 academic_term=current_term,
                 date=today,
+                student__in=mine,
             ).aggregate(
                 present=Count("id", filter=Q(status="present")),
                 late=Count("id", filter=Q(status="late")),

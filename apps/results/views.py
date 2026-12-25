@@ -407,6 +407,11 @@ def export_result_sheet_excel(request, sheet_id):
         ),
         pk=sheet_id,
     )
+    if (
+        request.user.role == User.Role.TEACHER
+        and result_sheet.teacher_subject.teacher.user_id != request.user.id
+    ):
+        return HttpResponse("You are not assigned to this subject.", status=403)
 
     assessments = list(AssessmentType.objects.filter(active=True).order_by("order"))
 

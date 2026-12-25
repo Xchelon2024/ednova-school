@@ -11,7 +11,8 @@ async function apiRequest(url, options = {}) {
     ...(options.headers || {}),
   }
   if (options.body) {
-    headers['Content-Type'] = 'application/json'
+    // For file uploads the browser sets the content type itself.
+    if (!(options.body instanceof FormData)) headers['Content-Type'] = 'application/json'
     headers['X-CSRFToken'] = getCsrfToken()
   }
   const res = await fetch(url, {
@@ -140,6 +141,52 @@ function SheetSummaryChart({ rows }) {
 }
 
 
+const PAGE_SIZES = [20, 50, 100]
+
+function Pagination({ view, size, onPage, onSize }) {
+  if (view.count <= PAGE_SIZES[0]) return null
+  const button =
+    'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40'
+  return (
+    <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 pt-3 text-xs text-slate-600">
+      <span aria-live="polite">
+        Showing <strong>{view.from}–{view.to}</strong> of <strong>{view.count}</strong>
+      </span>
+      <label className="flex items-center gap-2">
+        Per page
+        <select
+          value={size}
+          onChange={(e) => onSize(Number(e.target.value))}
+          className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
+        >
+          {PAGE_SIZES.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="flex items-center gap-2">
+        <button type="button" className={button} disabled={view.page === 1} onClick={() => onPage(1)}>
+          First
+        </button>
+        <button type="button" className={button} disabled={view.page === 1} onClick={() => onPage(view.page - 1)}>
+          Previous
+        </button>
+        <span>
+          Page {view.page} of {view.pages}
+        </span>
+        <button type="button" className={button} disabled={view.page === view.pages} onClick={() => onPage(view.page + 1)}>
+          Next
+        </button>
+        <button type="button" className={button} disabled={view.page === view.pages} onClick={() => onPage(view.pages)}>
+          Last
+        </button>
+      </div>
+    </nav>
+  )
+}
+
 export default function ResultsPage() {
   const [overview, setOverview] = useState(null)
   const [selectedTermId, setSelectedTermId] = useState('')
@@ -151,6 +198,7 @@ export default function ResultsPage() {
   const [sheetData, setSheetData] = useState(null)
   const [sheetLoading, setSheetLoading] = useState(false)
   const [savingSheet, setSavingSheet] = useState(false)
+  const [uploading, setUploading] = useState(false)
 
   // Bulk publish selection (Admin)
   const [selectedSheetIds, setSelectedSheetIds] = useState([])
@@ -167,6 +215,11 @@ export default function ResultsPage() {
   const [savingCt, setSavingCt] = useState(false)
 
   const [popup, setPopup] = useState(null)
+
+  // Pagination: the page each list is on, and how many rows a page holds.
+  const [pageSize, setPageSize] = useState(PAGE_SIZES[0])
+  const [pages, setPages] = useState({})
+  const [sheetSearch, setSheetSearch] = useState('')
 
   const loadOverview = useCallback(async (termId = '') => {
     setLoading(true)
@@ -266,6 +319,70 @@ export default function ResultsPage() {
     })
   }
 
+  // Puts the scores from the file into the boxes. Nothing is saved until Save Results is pressed.
+  async function handleUploadSheet(e) {
+    const file = e.target.files?.[0]
+    e.target.value = '' // lets the same file be chosen again after fixing it
+    if (!file || !sheetData) return
+    setUploading(true)
+    try {
+      const body = new FormData()
+      body.append('file', file)
+      const res = await apiRequest(`/api/results/sheet/${sheetData.sheet.id}/import/`, { method: 'POST', body })
+
+      for (const row of res.rows) {
+        const current = sheetData.rows.find((r) => r.student_subject_id === row.student_subject_id)
+        if (!current) continue
+        for (const asm of sheetData.assessments) {
+          const value = row.scores[String(asm.id)]
+          if (value !== undefined) handleScoreChange(row.student_subject_id, asm.id, value, asm.score)
+        }
+      }
+
+      const shown = res.problems.slice(0, 5).join(' ')
+      const more = res.problems.length > 5 ? ` And ${res.problems.length - 5} more.` : ''
+      if (res.rows.length === 0) {
+        setPopup({ type: 'error', title: 'No scores found', message: shown ? shown + more : 'The score columns in that file are empty.' })
+      } else {
+        const filled = `Scores for ${res.rows.length} student(s) are now in the boxes. Check them, then press Save Results. They are NOT saved yet.`
+        setPopup({
+          type: res.problems.length ? 'error' : 'success',
+          title: res.problems.length ? 'Uploaded with problems' : 'Uploaded - now save',
+          message: res.problems.length ? `${filled} Skipped: ${shown}${more}` : filled,
+        })
+      }
+    } catch (err) {
+      setPopup({ type: 'error', title: 'Upload failed', message: err.message })
+    } finally {
+      setUploading(false)
+    }
+  }
+
+  // The key says which list is showing. A different list starts again at page 1.
+  const pageKey = (...parts) => JSON.stringify([selectedTermId, pageSize, ...parts])
+
+  function setPage(name, key, page) {
+    setPages((p) => ({ ...p, [name]: { key, page } }))
+  }
+
+  function paginate(name, list, ...parts) {
+    const key = pageKey(...parts)
+    const count = list.length
+    const total = Math.max(1, Math.ceil(count / pageSize))
+    const page = Math.min(pages[name]?.key === key ? pages[name].page : 1, total)
+    const start = (page - 1) * pageSize
+    return {
+      rows: list.slice(start, start + pageSize),
+      start,
+      page,
+      pages: total,
+      count,
+      from: count ? start + 1 : 0,
+      to: Math.min(start + pageSize, count),
+      go: (next) => setPage(name, key, next),
+    }
+  }
+
   async function handleSaveSheet() {
     if (!sheetData) return
     const check = collectScoreErrors(sheetData)
@@ -280,6 +397,11 @@ export default function ResultsPage() {
         title: 'Not saved - fix the red scores',
         message: `${check.list.length} score(s) are too high or invalid. ${first}${more}. Correct the cells shown in red, then press Save again.`,
       })
+      // Turn to the page holding the first red cell.
+      const bad = sheetData.rows.findIndex((r) =>
+        sheetData.assessments.some((a) => check.errors[`${r.student_subject_id}_${a.id}`])
+      )
+      setPage('scores', pageKey(activeSheetId), Math.floor(bad / pageSize) + 1)
       return
     }
     setSavingSheet(true)
@@ -395,6 +517,15 @@ export default function ResultsPage() {
   const scoreCheck = collectScoreErrors(sheetData)
   const scoreErrors = scoreCheck.errors
   const errorCount = scoreCheck.list.length
+
+  const q = sheetSearch.trim().toLowerCase()
+  const filteredSheets = (overview?.result_sheets || []).filter((s) =>
+    `${s.class_name} ${s.arm_name} ${s.subject_name} ${s.teacher_name}`.toLowerCase().includes(q)
+  )
+  const sheetPage = paginate('sheets', filteredSheets, sheetSearch)
+  const scorePage = paginate('scores', sheetData?.rows || [], activeSheetId)
+  const studentPage = paginate('students', ctData?.students || [], selectedArmId)
+  const pageIds = sheetPage.rows.map((s) => s.id)
 
   return (
     <div className="space-y-6 p-4 md:p-6">
@@ -603,6 +734,18 @@ export default function ResultsPage() {
                   >
                     Export Excel
                   </a>
+                  {!sheetData.sheet.published && (
+                    <label className="cursor-pointer rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 focus-within:ring-2 focus-within:ring-slate-400">
+                      {uploading ? 'Uploading...' : 'Upload Excel'}
+                      <input
+                        type="file"
+                        accept=".xlsx"
+                        className="sr-only"
+                        disabled={uploading}
+                        onChange={handleUploadSheet}
+                      />
+                    </label>
+                  )}
                   {overview?.is_admin && (
                     <button
                       type="button"
@@ -677,12 +820,12 @@ export default function ResultsPage() {
                             </td>
                           </tr>
                         ) : (
-                          sheetData.rows.map((row, idx) => (
+                          scorePage.rows.map((row, idx) => (
                             <tr
                               key={row.student_subject_id}
                               className="border-b border-slate-200 hover:bg-slate-50"
                             >
-                              <td className="px-3 py-2 text-slate-500">{idx + 1}</td>
+                              <td className="px-3 py-2 text-slate-500">{scorePage.start + idx + 1}</td>
                               <td className="px-3 py-2 font-semibold text-slate-900">
                                 {row.student_name}
                               </td>
@@ -739,6 +882,7 @@ export default function ResultsPage() {
                       </tbody>
                     </table>
                   </div>
+                  <Pagination view={scorePage} size={pageSize} onPage={scorePage.go} onSize={setPageSize} />
                 </div>
 
                 {sheetData.rows.length > 0 && !sheetData.sheet.published && (
@@ -791,6 +935,33 @@ export default function ResultsPage() {
             )}
           </div>
 
+          {overview.result_sheets?.length > 0 && (
+            <div className="flex flex-wrap items-center gap-3">
+              <input
+                type="search"
+                value={sheetSearch}
+                onChange={(e) => setSheetSearch(e.target.value)}
+                placeholder="Search class, subject, teacher..."
+                aria-label="Search result sheets"
+                className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:max-w-md"
+              />
+              {filteredSheets.length > pageIds.length && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedSheetIds((prev) => [...new Set([...prev, ...filteredSheets.map((s) => s.id)])])}
+                  className="text-xs font-medium text-slate-700 underline"
+                >
+                  Select all {filteredSheets.length}
+                </button>
+              )}
+              {selectedSheetIds.length > 0 && (
+                <button type="button" onClick={() => setSelectedSheetIds([])} className="text-xs font-medium text-slate-700 underline">
+                  Clear selection
+                </button>
+              )}
+            </div>
+          )}
+
           {!overview.result_sheets?.length ? (
             <p className="text-sm text-slate-500">No result sheets found for this term.</p>
           ) : (
@@ -801,10 +972,13 @@ export default function ResultsPage() {
                     <th className="px-3 py-2 text-left">
                       <input
                         type="checkbox"
-                        checked={selectedSheetIds.length === overview.result_sheets.length}
+                        aria-label="Select every sheet on this page"
+                        checked={pageIds.length > 0 && pageIds.every((id) => selectedSheetIds.includes(id))}
                         onChange={(e) =>
-                          setSelectedSheetIds(
-                            e.target.checked ? overview.result_sheets.map((s) => s.id) : []
+                          setSelectedSheetIds((prev) =>
+                            e.target.checked
+                              ? [...new Set([...prev, ...pageIds])]
+                              : prev.filter((id) => !pageIds.includes(id))
                           )
                         }
                       />
@@ -817,7 +991,7 @@ export default function ResultsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {overview.result_sheets.map((s) => (
+                  {sheetPage.rows.map((s) => (
                     <tr key={s.id}>
                       <td className="px-3 py-2">
                         <input
@@ -868,6 +1042,10 @@ export default function ResultsPage() {
               </table>
             </div>
           )}
+          {overview.result_sheets?.length > 0 && filteredSheets.length === 0 && (
+            <p className="text-sm text-slate-500">No sheets match your search.</p>
+          )}
+          <Pagination view={sheetPage} size={pageSize} onPage={sheetPage.go} onSize={setPageSize} />
         </div>
       )}
 
@@ -962,7 +1140,7 @@ export default function ResultsPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {ctData.students.map((st) => (
+                  {studentPage.rows.map((st) => (
                     <tr key={st.id}>
                       <td className="px-3 py-2 font-medium text-slate-900 whitespace-nowrap">
                         {st.name}
@@ -1019,6 +1197,7 @@ export default function ResultsPage() {
               </table>
             </div>
           )}
+          {ctData && <Pagination view={studentPage} size={pageSize} onPage={studentPage.go} onSize={setPageSize} />}
         </div>
       )}
 

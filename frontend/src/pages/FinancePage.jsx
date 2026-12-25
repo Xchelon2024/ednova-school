@@ -127,6 +127,52 @@ function buildFinanceStats(invoices) {
   return { counts, total: invoices.length, armList, owing: owing.slice(0, 5) }
 }
 
+const PAGE_SIZES = [20, 50, 100]
+
+function Pagination({ view, size, onPage, onSize }) {
+  if (view.count <= PAGE_SIZES[0]) return null
+  const button =
+    'rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40'
+  return (
+    <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-3 pt-3 text-xs text-slate-600">
+      <span aria-live="polite">
+        Showing <strong>{view.from}–{view.to}</strong> of <strong>{view.count}</strong>
+      </span>
+      <label className="flex items-center gap-2">
+        Per page
+        <select
+          value={size}
+          onChange={(e) => onSize(Number(e.target.value))}
+          className="rounded-lg border border-slate-300 bg-white px-2 py-1.5"
+        >
+          {PAGE_SIZES.map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="flex items-center gap-2">
+        <button type="button" className={button} disabled={view.page === 1} onClick={() => onPage(1)}>
+          First
+        </button>
+        <button type="button" className={button} disabled={view.page === 1} onClick={() => onPage(view.page - 1)}>
+          Previous
+        </button>
+        <span>
+          Page {view.page} of {view.pages}
+        </span>
+        <button type="button" className={button} disabled={view.page === view.pages} onClick={() => onPage(view.page + 1)}>
+          Next
+        </button>
+        <button type="button" className={button} disabled={view.page === view.pages} onClick={() => onPage(view.pages)}>
+          Last
+        </button>
+      </div>
+    </nav>
+  )
+}
+
 function ChartCard({ title, hint, children, className = '' }) {
   return (
     <div className={`rounded-xl border border-slate-200 bg-white p-5 shadow-sm ${className}`}>
@@ -298,6 +344,11 @@ export default function FinancePage() {
 
   // Result access control state
   const [reasonMap, setReasonMap] = useState({})
+  const [accessSearch, setAccessSearch] = useState('')
+
+  // Pagination: the page each list is on, and how many rows a page holds.
+  const [pageSize, setPageSize] = useState(PAGE_SIZES[0])
+  const [pages, setPages] = useState({})
 
   const loadOverview = useCallback(
     async (termOverride = null) => {
@@ -544,6 +595,32 @@ export default function FinancePage() {
     }
     return true
   })
+
+  const filteredStudents = (data?.students || []).filter((st) =>
+    `${st.name} ${st.registration_number} ${st.class_label}`.toLowerCase().includes(accessSearch.trim().toLowerCase())
+  )
+
+  // A list goes back to page 1 whenever its filters (the key) change.
+  function paginate(name, list, ...filters) {
+    const key = JSON.stringify([selectedTermId, pageSize, ...filters])
+    const count = list.length
+    const total = Math.max(1, Math.ceil(count / pageSize))
+    const page = Math.min(pages[name]?.key === key ? pages[name].page : 1, total)
+    const start = (page - 1) * pageSize
+    return {
+      rows: list.slice(start, start + pageSize),
+      page,
+      pages: total,
+      count,
+      from: count ? start + 1 : 0,
+      to: Math.min(start + pageSize, count),
+      go: (next) => setPages((p) => ({ ...p, [name]: { key, page: next } })),
+    }
+  }
+
+  const invoicePage = paginate('invoices', filteredInvoices, invArmId, invStatus, invSearch)
+  const receiptPage = paginate('receipts', receiptsData.receipts, rcpMethod, rcpSearch)
+  const accessPage = paginate('access', filteredStudents, accessSearch)
 
   return (
     <div className="relative space-y-6 p-4 md:p-6">
@@ -913,7 +990,7 @@ export default function FinancePage() {
                     </td>
                   </tr>
                 ) : (
-                  filteredInvoices.map((inv) => (
+                  invoicePage.rows.map((inv) => (
                     <tr key={inv.id} className="hover:bg-slate-50">
                       <td className="px-3 py-2.5">
                         <div className="font-medium text-slate-900">{inv.student_name}</div>
@@ -949,6 +1026,7 @@ export default function FinancePage() {
               </tbody>
             </table>
           </div>
+          <Pagination view={invoicePage} size={pageSize} onPage={invoicePage.go} onSize={setPageSize} />
         </div>
       )}
 
@@ -1007,7 +1085,7 @@ export default function FinancePage() {
                     </td>
                   </tr>
                 ) : (
-                  receiptsData.receipts.map((r) => (
+                  receiptPage.rows.map((r) => (
                     <tr key={r.id} className="hover:bg-slate-50">
                       <td className="px-3 py-2.5 font-mono text-xs text-slate-700">
                         {r.receipt_number || `#${r.id}`}
@@ -1050,6 +1128,7 @@ export default function FinancePage() {
               </tbody>
             </table>
           </div>
+          <Pagination view={receiptPage} size={pageSize} onPage={receiptPage.go} onSize={setPageSize} />
         </div>
       )}
 
@@ -1269,74 +1348,88 @@ export default function FinancePage() {
 
       {/* TAB 4: RESULT ACCESS CONTROL */}
       {tab === 'access' && (
-        <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm overflow-x-auto">
-          <table className="min-w-full divide-y divide-slate-200 text-sm">
-            <thead className="bg-slate-50">
-              <tr>
-                <th className="px-3 py-2 text-left font-semibold text-slate-700">Student</th>
-                <th className="px-3 py-2 text-left font-semibold text-slate-700">Class</th>
-                <th className="px-3 py-2 text-center font-semibold text-slate-700">Access</th>
-                <th className="px-3 py-2 text-left font-semibold text-slate-700">Reason</th>
-                {canManage && (
-                  <th className="px-3 py-2 text-right font-semibold text-slate-700">Action</th>
-                )}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {(data?.students || []).map((st) => (
-                <tr key={st.id}>
-                  <td className="px-3 py-2 font-medium text-slate-900">
-                    {st.name}{' '}
-                    <span className="text-xs text-slate-500">({st.registration_number})</span>
-                  </td>
-                  <td className="px-3 py-2 text-slate-600">{st.class_label}</td>
-                  <td className="px-3 py-2 text-center">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        st.blocked
-                          ? 'bg-red-100 text-red-800'
-                          : 'bg-emerald-100 text-emerald-800'
-                      }`}
-                    >
-                      {st.blocked ? 'Blocked' : 'Allowed'}
-                    </span>
-                  </td>
-                  <td className="px-3 py-2">
-                    <input
-                      type="text"
-                      value={reasonMap[st.id] ?? st.reason ?? ''}
-                      onChange={(e) =>
-                        setReasonMap((prev) => ({ ...prev, [st.id]: e.target.value }))
-                      }
-                      placeholder="Reason..."
-                      className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
-                    />
-                  </td>
+        <div className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+          <input
+            type="search"
+            value={accessSearch}
+            onChange={(e) => setAccessSearch(e.target.value)}
+            placeholder="Search student, reg #, class..."
+            aria-label="Search students"
+            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm sm:max-w-md"
+          />
+          <div className="overflow-x-auto">
+            <table className="min-w-full divide-y divide-slate-200 text-sm">
+              <thead className="bg-slate-50">
+                <tr>
+                  <th className="px-3 py-2 text-left font-semibold text-slate-700">Student</th>
+                  <th className="px-3 py-2 text-left font-semibold text-slate-700">Class</th>
+                  <th className="px-3 py-2 text-center font-semibold text-slate-700">Access</th>
+                  <th className="px-3 py-2 text-left font-semibold text-slate-700">Reason</th>
                   {canManage && (
-                    <td className="px-3 py-2 text-right space-x-2">
-                      {st.blocked ? (
-                        <button
-                          type="button"
-                          onClick={() => handleAccessAction(st.id, 'allow')}
-                          className="rounded bg-emerald-700 px-2.5 py-1 text-xs font-medium text-white"
-                        >
-                          Allow
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => handleAccessAction(st.id, 'block')}
-                          className="rounded bg-red-600 px-2.5 py-1 text-xs font-medium text-white"
-                        >
-                          Block
-                        </button>
-                      )}
-                    </td>
+                    <th className="px-3 py-2 text-right font-semibold text-slate-700">Action</th>
                   )}
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {accessPage.rows.map((st) => (
+                  <tr key={st.id}>
+                    <td className="px-3 py-2 font-medium text-slate-900">
+                      {st.name}{' '}
+                      <span className="text-xs text-slate-500">({st.registration_number})</span>
+                    </td>
+                    <td className="px-3 py-2 text-slate-600">{st.class_label}</td>
+                    <td className="px-3 py-2 text-center">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                          st.blocked
+                            ? 'bg-red-100 text-red-800'
+                            : 'bg-emerald-100 text-emerald-800'
+                        }`}
+                      >
+                        {st.blocked ? 'Blocked' : 'Allowed'}
+                      </span>
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="text"
+                        value={reasonMap[st.id] ?? st.reason ?? ''}
+                        onChange={(e) =>
+                          setReasonMap((prev) => ({ ...prev, [st.id]: e.target.value }))
+                        }
+                        placeholder="Reason..."
+                        className="w-full rounded border border-slate-300 px-2 py-1 text-xs"
+                      />
+                    </td>
+                    {canManage && (
+                      <td className="px-3 py-2 text-right space-x-2">
+                        {st.blocked ? (
+                          <button
+                            type="button"
+                            onClick={() => handleAccessAction(st.id, 'allow')}
+                            className="rounded bg-emerald-700 px-2.5 py-1 text-xs font-medium text-white"
+                          >
+                            Allow
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => handleAccessAction(st.id, 'block')}
+                            className="rounded bg-red-600 px-2.5 py-1 text-xs font-medium text-white"
+                          >
+                            Block
+                          </button>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {filteredStudents.length === 0 && (
+            <p className="py-4 text-center text-sm text-slate-500">No students found.</p>
+          )}
+          <Pagination view={accessPage} size={pageSize} onPage={accessPage.go} onSize={setPageSize} />
         </div>
       )}
     </div>

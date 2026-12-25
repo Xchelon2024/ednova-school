@@ -34,7 +34,8 @@ function StatusBadge({ active }) {
 }
 
 export default function Students() {
-  const { can, reload } = useAuth()
+  const { can, reload, user } = useAuth()
+  const teacher = user.role === 'TEACHER'
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
   const classId = params.get('class') ?? ''
@@ -113,10 +114,10 @@ export default function Students() {
     <div>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-4xl font-bold">Students</h1>
+          <h1 className="text-4xl font-bold">{teacher ? 'My students' : 'Students'}</h1>
           {s && (
             <p className="mt-2 text-muted">
-              <span className="tnum font-bold text-ink">{s.total}</span> in the school,{' '}
+              <span className="tnum font-bold text-ink">{s.total}</span> {teacher ? 'in your class' : 'in the school'},{' '}
               <span className="tnum">{s.active}</span> active
               {s.inactive > 0 && (
                 <>
@@ -181,7 +182,7 @@ export default function Students() {
           </label>
         </div>
 
-        {classes.length > 0 && (
+        {!teacher && classes.length > 0 && (
           <div className="space-y-2">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Class">
               <Chip active={!classId} onClick={() => update({ class: '', arm: '' })}>
@@ -230,7 +231,9 @@ export default function Students() {
               </>
             ) : (
               <>
-                <p className="text-lg font-semibold">No students have been admitted yet.</p>
+                <p className="text-lg font-semibold">
+                  {teacher ? 'There are no students in a class of yours yet.' : 'No students have been admitted yet.'}
+                </p>
                 {can(ADMINS) && (
                   <Button as={Link} to="/students/new" variant="primary" className="mt-4">
                     Admit the first student

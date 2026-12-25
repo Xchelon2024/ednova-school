@@ -95,6 +95,9 @@ export default function MyClasses() {
                   <GraduationCap size={18} aria-hidden="true" />
                   See my students
                 </Button>
+                <Button as={Link} to="/attendance/history" variant="secondary">
+                  Past registers
+                </Button>
               </div>
             </>
           ) : (

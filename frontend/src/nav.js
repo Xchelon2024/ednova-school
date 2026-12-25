@@ -12,7 +12,7 @@ import {
   Settings,
   Mail, Clock,
 } from 'lucide-react'
-import { ADMINS, ATTENDANCE_ROLES, LEADERS, MONEY, STAFF_MANAGERS, STUDENT_VIEWERS, TEACHING } from './auth/roles'
+import { ADMINS, LEADERS, MONEY, STAFF_MANAGERS, STUDENT_VIEWERS, TEACHING } from './auth/roles'
 
 // One entry per module. `legacy` is the existing Django page, so people can
 // keep working there until the React version of that module is ready.
@@ -22,7 +22,7 @@ export const navGroups = [
     items: [
       { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
       {
-        to: '/attendance', roles: ATTENDANCE_ROLES,
+        to: '/attendance', roles: ADMINS, // teachers take their register from My classes
         label: 'Attendance',
         icon: ClipboardCheck,
         legacy: '/attendance/',
@@ -80,6 +80,7 @@ export const navGroups = [
       {
         to: '/students', roles: STUDENT_VIEWERS,
         label: 'Students',
+        teacherLabel: 'My students',
         icon: GraduationCap,
         legacy: '/students/',
         blurb: 'Admissions, student profiles and class lists.',

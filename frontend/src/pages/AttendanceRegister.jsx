@@ -7,6 +7,7 @@ import { api } from '../lib/api'
 import { STATUS, STATUS_ORDER } from '../lib/attendance'
 import { longDate, nextSchoolDay, shortDate, toIso } from '../lib/dates'
 import { useAuth } from '../auth/AuthContext'
+import { ADMINS } from '../auth/roles'
 import { useToast } from '../hooks/toastContext'
 
 function StatusPicker({ student, value, onChange }) {
@@ -182,7 +183,8 @@ function Body({ data, armId, dirtyRef }) {
 
 export default function AttendanceRegister() {
   const { armId } = useParams()
-  const { reload } = useAuth()
+  const { reload, can } = useAuth()
+  const admin = can(ADMINS)
   const [params, setParams] = useSearchParams()
   const date = params.get('date') ?? ''
   const key = `${armId}|${date}`
@@ -205,9 +207,9 @@ export default function AttendanceRegister() {
   }, [armId, date, key, reload])
 
   const back = (
-    <Link to="/attendance" className="mb-5 inline-flex items-center gap-1.5 font-bold text-blue underline underline-offset-2">
+    <Link to={admin ? '/attendance' : '/my-classes'} className="mb-5 inline-flex items-center gap-1.5 font-bold text-blue underline underline-offset-2">
       <ArrowLeft size={16} aria-hidden="true" />
-      Attendance
+      {admin ? 'Attendance' : 'My classes'}
     </Link>
   )
 

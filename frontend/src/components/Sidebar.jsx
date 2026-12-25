@@ -51,10 +51,11 @@ function Item({ item, onNavigate, badge = 0 }) {
 }
 
 export default function Sidebar({ open, onNavigate }) {
-  const { can } = useAuth()
+  const { can, user } = useAuth()
   const unread = useStaffUnread(can(TEACHING))
+  const named = (i) => (user.role === 'TEACHER' && i.teacherLabel ? { ...i, label: i.teacherLabel } : i)
   const groups = navGroups
-    .map((g) => ({ ...g, items: g.items.filter((i) => can(i.roles)) }))
+    .map((g) => ({ ...g, items: g.items.filter((i) => can(i.roles)).map(named) }))
     .filter((g) => g.items.length > 0)
   return (
     <aside

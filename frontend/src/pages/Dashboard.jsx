@@ -4,7 +4,7 @@ import { Check, ChevronRight } from 'lucide-react'
 import Button from '../components/Button'
 import { useAuth } from '../auth/AuthContext'
 import { api } from '../lib/api'
-import { ATTENDANCE_ROLES, LEADERS, MONEY, TEACHING } from '../auth/roles'
+import { ADMINS, ATTENDANCE_ROLES, LEADERS, MONEY, TEACHING } from '../auth/roles'
 import { Card, StatTile } from '../components/Card'
 import { BarList, LineChart, Ring } from '../components/charts'
 import {
@@ -296,6 +296,9 @@ function DashboardView({ att, overview }) {
     year: 'numeric',
   })
   const pending = f.register.length - f.marked.length
+  // Admins get the school-wide attendance page. A teacher goes straight to their own register.
+  const ownArm = f.register[0]?.id
+  const attendanceTo = can(ADMINS) ? '/attendance' : ownArm ? `/attendance/class/${ownArm}` : '/my-classes'
 
   const totalStudentsCount = ov?.counts?.total_students ?? f.enrolled
   const studentsNote = ov?.counts
@@ -310,7 +313,7 @@ function DashboardView({ att, overview }) {
       f.isSchoolDay &&
       pending > 0 && {
         text: `${pending} class${pending === 1 ? ' has' : 'es have'} not taken attendance today`,
-        to: '/attendance',
+        to: attendanceTo,
       },
     canAtt &&
       !liveAtt && {
@@ -353,7 +356,7 @@ function DashboardView({ att, overview }) {
         </div>
         <div className="flex flex-wrap gap-2">
           {canAtt && (
-            <Button as={Link} to="/attendance" variant="primary">
+            <Button as={Link} to={attendanceTo} variant="primary">
               Take attendance
             </Button>
           )}
@@ -453,7 +456,7 @@ function DashboardView({ att, overview }) {
             title="Attendance"
             link={
               liveAtt
-                ? { label: 'Open attendance', to: '/attendance' }
+                ? { label: can(ADMINS) ? 'Open attendance' : 'Open register', to: attendanceTo }
                 : { label: 'Open attendance', href: '/attendance/' }
             }
             span="col-span-2 md:col-span-6 xl:col-span-4"

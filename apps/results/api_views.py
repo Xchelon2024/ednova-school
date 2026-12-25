@@ -14,6 +14,7 @@ from apps.accounts.models import User
 from apps.staff.models import ClassTeacher, Staff, TeacherSubject
 from apps.students.models import Student, StudentSubject
 
+from . import excel_import
 from .models import (
     AssessmentType,
     ClassTeacherComment,
@@ -505,6 +506,44 @@ class ResultSheetDetailAPIView(View):
                 )
 
         return JsonResponse({"message": "Result sheet saved successfully."})
+
+@method_decorator(
+    role_required([User.Role.TEACHER, User.Role.ADMIN, User.Role.SUPER_ADMIN]),
+    name="dispatch",
+)
+class ResultSheetImportAPIView(ResultSheetDetailAPIView):
+    """Reads an uploaded score sheet. The teacher checks the scores, then saves as usual."""
+
+    http_method_names = ["post"]
+
+    def post(self, request, result_sheet_id):
+        sheet, err = self._get_sheet_and_check(request, result_sheet_id)
+        if err:
+            return err
+        if sheet.published:
+            return JsonResponse({"error": "This result sheet is published and cannot be edited."}, status=400)
+
+        uploaded = request.FILES.get("file")
+        if not uploaded:
+            return JsonResponse({"error": "Choose a file to upload."}, status=400)
+
+        _sync_student_subjects(sheet.teacher_subject)
+        students = {
+            ss.student.registration_number: (ss.id, _student_name(ss.student))
+            for ss in StudentSubject.objects.filter(
+                class_subject__academic_class=sheet.teacher_subject.academic_class,
+                student__class_arm=sheet.teacher_subject.class_arm,
+                class_subject__subject=sheet.teacher_subject.subject,
+                student__active=True,
+            ).select_related("student__user")
+        }
+        try:
+            rows, problems = excel_import.read_scores(uploaded, sheet, self._get_assessments(), students)
+        except excel_import.SheetError as e:
+            return JsonResponse({"error": str(e)}, status=400)
+
+        return JsonResponse({"rows": rows, "problems": problems})
+
 
 @method_decorator(
     role_required([User.Role.ADMIN, User.Role.SUPER_ADMIN]),

@@ -16,6 +16,11 @@ urlpatterns = [
         name="sheet_detail",
     ),
     path(
+        "sheet/<int:result_sheet_id>/import/",
+        api_views.ResultSheetImportAPIView.as_view(),
+        name="sheet_import",
+    ),
+    path(
         "sheet/<int:result_sheet_id>/toggle-publish/",
         api_views.TogglePublishAPIView.as_view(),
         name="toggle_publish",

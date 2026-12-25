@@ -70,7 +70,7 @@ class Result(BaseModel):
     )
 
     student_subject = models.ForeignKey(
-        ClassSubject,
+        StudentSubject,
         on_delete=models.CASCADE,
     )
 

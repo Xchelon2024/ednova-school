@@ -8,6 +8,7 @@ from apps.academics.models import AcademicClass, ClassArm, ClassSubject
 from apps.accounts.api_permissions import api_role_required
 from apps.accounts.models import User
 
+from .access import limited_to_own_class, visible_students
 from .models import Student
 
 # Same roles as the existing student_list and student_detail pages.
@@ -65,7 +66,8 @@ def student_list_api(request):
     arm_id = request.GET.get("arm_id", "").strip()
     status = request.GET.get("status", "all")
 
-    students = Student.objects.select_related("user", "academic_class", "class_arm").order_by(
+    mine = visible_students(request.user)
+    students = mine.select_related("user", "academic_class", "class_arm").order_by(
         "user__first_name", "user__last_name", "id"
     )
 
@@ -95,9 +97,13 @@ def student_list_api(request):
     except EmptyPage:
         page = paginator.page(paginator.num_pages)
 
-    # Side panel: every class with its arms and student counts (whole school, not just this search).
-    classes = AcademicClass.objects.annotate(count=Count("student", distinct=True)).order_by("name")
-    arms = ClassArm.objects.annotate(count=Count("student", distinct=True)).order_by("name")
+    # Side panel: classes, arms and counts for everyone this user may see, not just this search.
+    counted = Count("student", filter=Q(student__in=mine), distinct=True)
+    classes = AcademicClass.objects.annotate(count=counted).order_by("name")
+    arms = ClassArm.objects.annotate(count=counted).order_by("name")
+    if limited_to_own_class(request.user):
+        classes = classes.filter(count__gt=0)
+        arms = arms.filter(count__gt=0)
     arms_by_class = {}
     for arm in arms:
         arms_by_class.setdefault(arm.academic_class_id, []).append(
@@ -107,10 +113,10 @@ def student_list_api(request):
     gender_labels = dict(Student._meta.get_field("gender").choices)
     genders = [
         {"value": g["gender"], "label": gender_labels.get(g["gender"], g["gender"]), "count": g["n"]}
-        for g in Student.objects.values("gender").annotate(n=Count("id")).order_by("gender")
+        for g in mine.values("gender").annotate(n=Count("id")).order_by("gender")
     ]
-    total = Student.objects.count()
-    active = Student.objects.filter(active=True).count()
+    total = mine.count()
+    active = mine.filter(active=True).count()
 
     return JsonResponse(
         {
@@ -134,7 +140,7 @@ def student_list_api(request):
 def student_detail_api(request, pk):
     try:
         s = (
-            Student.objects.select_related("user", "academic_class", "class_arm", "academic_session").get(pk=pk)
+            visible_students(request.user).select_related("user", "academic_class", "class_arm", "academic_session").get(pk=pk)
         )
     except Student.DoesNotExist:
         return JsonResponse({"error": "Student not found."}, status=404)

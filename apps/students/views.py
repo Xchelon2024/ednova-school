@@ -11,6 +11,7 @@ from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 
+from apps.students.access import visible_students
 from apps.accounts.decorators import role_required
 from apps.accounts.models import User
 from apps.academics.models import (
@@ -387,7 +388,7 @@ def student_detail(request, pk):
             "academic_class",
             "class_arm",
             "academic_session",
-        ).prefetch_related("subjects__class_subject__subject"),
+        ).prefetch_related("subjects__class_subject__subject").filter(pk__in=visible_students(request.user)),
         pk=pk,
     )
 
@@ -447,13 +448,13 @@ def student_list(request):
 
     # 1. Fetch all classes with total student counts for the sidebar
     classes = AcademicClass.objects.annotate(
-        student_count=Count("student")  # Adjust related_name if Student FK uses e.g. 'students'
+        student_count=Count("student", filter=Q(student__in=visible_students(request.user)))
     ).order_by("name")
 
-    total_students_count = Student.objects.count()
+    total_students_count = visible_students(request.user).count()
 
     # 2. Base student queryset
-    students = Student.objects.select_related(
+    students = visible_students(request.user).select_related(
         "user", "academic_class", "class_arm"
     ).order_by("user__first_name", "user__last_name")
 
