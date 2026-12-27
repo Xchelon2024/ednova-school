@@ -11,6 +11,7 @@ import {
   FileText,
   Settings,
   Mail, Clock,
+  NotebookPen,
 } from 'lucide-react'
 import { ADMINS, LEADERS, MONEY, STAFF_MANAGERS, STUDENT_VIEWERS, TEACHING } from './auth/roles'
 
@@ -46,6 +47,14 @@ export const navGroups = [
         planned: ['Score entry grid for each subject', 'Class result sheets', 'Domain and behaviour assessments'],
       },
 
+      {
+        to: '/schemes', roles: [...ADMINS, 'TEACHER'],
+        label: 'Scheme of work',
+        icon: NotebookPen,
+        legacy: '/academics/',
+        blurb: 'Weekly topics and recommended books for each subject.',
+        planned: [],
+      },
       {
         to: '/staff-messages', roles: TEACHING,
         label: 'Staff messages',

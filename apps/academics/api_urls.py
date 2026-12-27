@@ -1,10 +1,16 @@
 from django.urls import path
-from . import api_views
+from . import api_views, scheme_api
 
 app_name = "academics_api"
 
 urlpatterns = [
     path("", api_views.AcademicsOverviewAPIView.as_view(), name="overview"),
+    path("schemes/", scheme_api.SchemeListAPIView.as_view(), name="schemes"),
+    path(
+        "schemes/<int:term_id>/<int:class_id>/<int:subject_id>/",
+        scheme_api.SchemeDetailAPIView.as_view(),
+        name="scheme_detail",
+    ),
     path("sessions/", api_views.SessionListCreateAPIView.as_view(), name="sessions"),
     path("sessions/<int:pk>/", api_views.SessionDetailAPIView.as_view(), name="session_detail"),
     path("terms/", api_views.TermListCreateAPIView.as_view(), name="terms"),

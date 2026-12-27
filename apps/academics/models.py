@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.db import models
 from core.models import BaseModel
 from core.choices import SubjectCategory
@@ -139,4 +140,34 @@ class ClassSubject(BaseModel):
         return f"{self.academic_class} - {self.subject}"
 
 
+class SchemeOfWork(BaseModel):
+    """One scheme per class, subject and term. All arms of a class share it."""
 
+    term = models.ForeignKey(AcademicTerm, on_delete=models.CASCADE, related_name="schemes")
+    academic_class = models.ForeignKey(AcademicClass, on_delete=models.CASCADE, related_name="schemes")
+    subject = models.ForeignKey(Subject, on_delete=models.CASCADE, related_name="schemes")
+    recommended_books = models.TextField(blank=True)
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+
+    class Meta:
+        unique_together = ("term", "academic_class", "subject")
+
+    def __str__(self):
+        return f"{self.academic_class} {self.subject} ({self.term})"
+
+
+class SchemeWeek(models.Model):
+    scheme = models.ForeignKey(SchemeOfWork, on_delete=models.CASCADE, related_name="weeks")
+    number = models.PositiveSmallIntegerField()
+    topic = models.CharField(max_length=200)
+    details = models.TextField(blank=True)
+    objectives = models.TextField(blank=True)
+
+    class Meta:
+        ordering = ["number"]
+        unique_together = ("scheme", "number")
+
+    def __str__(self):
+        return f"Week {self.number}: {self.topic}"

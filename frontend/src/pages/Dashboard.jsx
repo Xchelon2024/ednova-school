@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { Check, ChevronRight } from 'lucide-react'
 import Button from '../components/Button'
+import StudentDashboard from './StudentDashboard'
 import { useAuth } from '../auth/AuthContext'
 import { api } from '../lib/api'
 import { ADMINS, ATTENDANCE_ROLES, LEADERS, MONEY, TEACHING } from '../auth/roles'
@@ -207,6 +208,11 @@ function tileSpan(n) {
 }
 
 export default function Dashboard() {
+  const { user } = useAuth()
+  return user.role === 'STUDENT' ? <StudentDashboard /> : <SchoolDashboard />
+}
+
+function SchoolDashboard() {
   const { can, reload } = useAuth()
   const wantsAttendance = can(ATTENDANCE_ROLES)
   const [att, setAtt] = useState({

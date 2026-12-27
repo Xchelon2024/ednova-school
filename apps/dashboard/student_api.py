@@ -1,0 +1,129 @@
+"""Everything the student dashboard shows. A student only ever gets their own data."""
+
+from datetime import timedelta
+
+from django.db.models import Q
+from django.http import JsonResponse
+from django.utils import timezone
+from django.views import View
+
+from apps.academics.models import AcademicSession, AcademicTerm, ClassSubject, SchemeOfWork
+from apps.accounts.models import User
+from apps.communications.models import MessageThread
+from apps.staff.models import TeacherSubject
+from apps.students.models import Student
+from core.models import SchoolCalendar
+
+
+def term_status(session, term, today):
+    """Week of the term, or why there is no school today."""
+    if term and term.start_date <= today <= term.end_date:
+        first_monday = term.start_date - timedelta(days=term.start_date.weekday())
+        week = (today - first_monday).days // 7 + 1
+        event = SchoolCalendar.objects.filter(academic_session=session, date=today, is_school_day=False).first()
+        if event:
+            return {"kind": "break", "title": event.name, "note": f"Week {week} of term. No school today."}
+        note = "Enjoy your weekend." if today.weekday() >= 5 else "School is in session."
+        return {"kind": "term", "title": f"Week {week}", "note": note}
+
+    upcoming = AcademicTerm.objects.filter(start_date__gt=today).order_by("start_date").first()
+    note = (
+        f"{upcoming.get_name_display()} begins {upcoming.start_date:%A} {upcoming.start_date.day} {upcoming.start_date:%B}."
+        if upcoming
+        else "The resumption date has not been announced yet."
+    )
+    return {"kind": "holiday", "title": "On holiday", "note": note}
+
+
+def week_of_term(term, today):
+    """Week number while the term is running, otherwise None."""
+    if not term or not term.start_date <= today <= term.end_date:
+        return None
+    first_monday = term.start_date - timedelta(days=term.start_date.weekday())
+    return (today - first_monday).days // 7 + 1
+
+
+def current_session_and_term():
+    session = AcademicSession.objects.filter(is_current=True).first()
+    term = AcademicTerm.objects.filter(academic_session=session, is_current=True).first() if session else None
+    return session, term
+
+
+def subjects_of(student):
+    return (
+        ClassSubject.objects.filter(academic_class=student.academic_class, active=True)
+        .filter(Q(is_compulsory=True) | Q(students__student=student))
+        .select_related("subject")
+        .order_by("subject__name")
+        .distinct()
+    )
+
+
+class StudentSchemeAPIView(View):
+    """The current term's scheme of work, only for a subject the student offers."""
+
+    def get(self, request, subject_id):
+        if not request.user.is_authenticated:
+            return JsonResponse({"error": "Unauthorized"}, status=401)
+        student = Student.objects.filter(user=request.user).first()
+        if request.user.role != User.Role.STUDENT or not student:
+            return JsonResponse({"error": "This page is for students."}, status=403)
+        if not subjects_of(student).filter(subject_id=subject_id).exists():
+            return JsonResponse({"error": "This is not one of your subjects."}, status=404)
+
+        _, term = current_session_and_term()
+        scheme = SchemeOfWork.objects.filter(
+            term=term, academic_class_id=student.academic_class_id, subject_id=subject_id
+        ).first() if term else None
+        return JsonResponse({
+            "week": week_of_term(term, timezone.localdate()),
+            "books": [b.strip() for b in scheme.recommended_books.splitlines() if b.strip()] if scheme else [],
+            "weeks": [
+                {"number": w.number, "topic": w.topic, "details": w.details, "objectives": w.objectives}
+                for w in scheme.weeks.all()
+            ] if scheme else [],
+        })
+
+
+class StudentDashboardAPIView(View):
+    def get(self, request):
+        if not request.user.is_authenticated:
+            return JsonResponse({"error": "Unauthorized"}, status=401)
+        if request.user.role != User.Role.STUDENT:
+            return JsonResponse({"error": "This page is for students."}, status=403)
+
+        student = Student.objects.select_related("academic_class", "class_arm").filter(user=request.user).first()
+        if not student:
+            return JsonResponse({"error": "Your account is not linked to a student record. Please tell the school office."}, status=404)
+
+        session, term = current_session_and_term()
+        class_subjects = subjects_of(student)
+        teachers = {
+            t.subject_id: t.teacher.full_name
+            for t in TeacherSubject.objects.filter(class_arm=student.class_arm, active=True).select_related("teacher__user")
+        }
+
+        threads = MessageThread.objects.filter(student=student)
+        recent = []
+        for thread in threads.order_by("-updated_at")[:5]:
+            last = thread.messages.order_by("-created_at").first()
+            recent.append({
+                "id": thread.id,
+                "subject": thread.subject,
+                "preview": last.body[:120] if last else "",
+                "unread": not thread.is_read_by_student,
+                "date": thread.updated_at.isoformat(),
+            })
+
+        arm = f"{student.academic_class.name} {student.class_arm.name}" if student.class_arm else ""
+        return JsonResponse({
+            "classLabel": arm,
+            "session": session.name if session else None,
+            "term": term.get_name_display() if term else None,
+            "status": term_status(session, term, timezone.localdate()),
+            "subjects": [
+                {"id": cs.subject_id, "name": cs.subject.name, "teacher": teachers.get(cs.subject_id, "")} for cs in class_subjects
+            ],
+            "messages": recent,
+            "unread": threads.filter(is_read_by_student=False).count(),
+        })
