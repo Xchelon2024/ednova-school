@@ -61,7 +61,9 @@ function Body({ mode, options, initial, staffId, currentPhoto, staffName, roleLa
             ? 'Their subjects have been switched off. Their records are kept.'
             : data.activated
               ? 'You can give them subjects again.'
-              : `${name}'s details were updated.`,
+              : values.password
+                ? `${name}'s details were updated and the new password now works.`
+                : `${name}'s details were updated. The password was not changed.`,
         )
         navigate(`/staff/${data.staff.id}`)
       } else {
@@ -73,9 +75,14 @@ function Body({ mode, options, initial, staffId, currentPhoto, staffName, roleLa
       setSaving(false)
       setFailure(ex.message)
       const n = ex.errors ? Object.values(ex.errors).filter(Boolean).length : 0
+      const passwordProblem = ex.errors?.password?.join(' ')
       toast.error(
         editing ? 'Changes not saved' : 'Staff member not added',
-        n > 1 ? `${n} things need fixing. They are marked in red on the form.` : ex.message,
+        passwordProblem
+          ? `${editing ? 'The password was NOT changed. ' : ''}${passwordProblem}`
+          : n > 1
+            ? `${n} things need fixing. They are marked in red on the form.`
+            : ex.message,
       )
       if (ex.errors) {
         setErrors(ex.errors)

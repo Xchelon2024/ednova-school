@@ -5,7 +5,8 @@ login page, so nothing about how accounts work changes.
 """
 import json
 
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import authenticate, login, logout, update_session_auth_hash
+from django.contrib.auth.forms import PasswordChangeForm
 from django.core.cache import cache
 from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
@@ -28,7 +29,9 @@ def _user_json(user):
         "role": user.role,
         "roleLabel": user.get_role_display(),
         "isSuperuser": user.is_superuser,
-        "mustChangePassword": user.must_change_password,
+        "canChangePassword": not google_required_for(user),
+        # Google-only staff have no password to change, so don't nag them.
+        "mustChangePassword": user.must_change_password and not google_required_for(user),
     }
 
 
@@ -92,4 +95,34 @@ def login_api(request):
 @require_POST
 def logout_api(request):
     logout(request)
+    return JsonResponse({"ok": True})
+
+
+@require_POST
+def change_password_api(request):
+    """The signed-in person replaces their own password."""
+    if not request.user.is_authenticated:
+        return JsonResponse({"error": "Unauthorized"}, status=401)
+    if google_required_for(request.user):
+        return JsonResponse({"error": "You sign in with Google, so there is no school password to change."}, status=400)
+    try:
+        data = json.loads(request.body or b"{}")
+        if not isinstance(data, dict):
+            raise ValueError
+    except ValueError:
+        return JsonResponse({"error": "The details could not be read."}, status=400)
+
+    form = PasswordChangeForm(user=request.user, data=data)
+    valid = form.is_valid()
+    if valid and data.get("new_password1") == data.get("old_password"):
+        form.add_error("new_password1", "Choose a password that is different from your current one.")
+        valid = False
+    if not valid:
+        errors = {field: [str(e) for e in errs] for field, errs in form.errors.items()}
+        return JsonResponse({"error": "Your password was not changed. See the notes below.", "errors": errors}, status=400)
+
+    user = form.save()
+    user.must_change_password = False
+    user.save(update_fields=["must_change_password"])
+    update_session_auth_hash(request, user)  # stay signed in
     return JsonResponse({"ok": True})

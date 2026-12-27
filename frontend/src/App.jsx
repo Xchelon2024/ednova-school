@@ -29,6 +29,7 @@ import ReportsPage from './pages/ReportsPage'
 import StaffMessagesPage from './pages/StaffMessagesPage'
 import ClockInPage from './pages/ClockInPage'
 import SchemesPage from './pages/SchemesPage'
+import ChangePassword from './pages/ChangePassword'
 
 
 import FloatingCtaBadge from "./components/FloatingCtaBadge";
@@ -151,6 +152,7 @@ export default function App() {
               </RequireRole>
             }
           />
+          <Route path="/change-password" element={<ChangePassword />} />
           <Route path="*" element={<NotFound />} />
         </Route>
       </Route>

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router'
 import { useAuth } from '../auth/AuthContext'
 
 export default function UserMenu() {
@@ -47,9 +48,11 @@ export default function UserMenu() {
             <p className="font-bold">{user.fullName}</p>
             <p className="text-muted">{user.roleLabel}</p>
           </div>
-          <a role="menuitem" href="/accounts/change-password/" className="block rounded-md px-3 py-2 text-ink no-underline hover:bg-paper">
-            Change password
-          </a>
+          {user.canChangePassword !== false && (
+            <Link role="menuitem" to="/change-password" onClick={() => setOpen(false)} className="block rounded-md px-3 py-2 text-ink no-underline hover:bg-paper">
+              Change password
+            </Link>
+          )}
           <button
             role="menuitem"
             type="button"

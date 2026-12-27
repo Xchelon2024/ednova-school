@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Outlet } from 'react-router'
+import { Link, Outlet } from 'react-router'
 import { Menu, Moon, Search, Sun } from 'lucide-react'
 import Sidebar from './Sidebar'
 import CommandPalette from './CommandPalette'
@@ -79,9 +79,9 @@ export default function AppShell() {
           {user.mustChangePassword && (
             <div role="status" className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-mark px-4 py-3 text-mark-ink">
               <p className="font-bold">You are still using the password you were given.</p>
-              <a href="/accounts/change-password/" className="font-bold underline underline-offset-2">
+              <Link to="/change-password" className="font-bold underline underline-offset-2">
                 Choose your own password
-              </a>
+              </Link>
             </div>
           )}
           <Outlet />
