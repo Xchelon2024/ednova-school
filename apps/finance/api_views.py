@@ -33,7 +33,7 @@ def _parse_json(request):
 
 
 def _is_finance_staff(user):
-    return user.role in (
+    return user.is_superuser or user.role in (
         User.Role.SUPER_ADMIN,
         User.Role.ADMIN,
         User.Role.ACCOUNTANT,
@@ -140,6 +140,8 @@ def _serialize_invoice(inv, include_details=False):
 @method_decorator(login_required, name="dispatch")
 class FinanceOverviewAPIView(View):
     def get(self, request):
+        if not _is_finance_staff(request.user):
+            return JsonResponse({"error": "Permission denied."}, status=403)
         session = _get_active_session()
         if not session:
             return JsonResponse(
@@ -328,6 +330,8 @@ class GenerateInvoicesAPIView(View):
 @method_decorator(login_required, name="dispatch")
 class InvoiceListAPIView(View):
     def get(self, request):
+        if not _is_finance_staff(request.user):
+            return JsonResponse({"error": "Permission denied."}, status=403)
         session = _get_active_session()
         if not session:
             return JsonResponse(
@@ -377,7 +381,7 @@ class InvoiceDetailAPIView(View):
             ).prefetch_related("items", "payments__receipt"),
             pk=invoice_id,
         )
-        if request.user.role == User.Role.STUDENT and inv.student.user != request.user:
+        if not _is_finance_staff(request.user) and inv.student.user != request.user:
             return JsonResponse({"error": "Permission denied."}, status=403)
         return JsonResponse({"invoice": _serialize_invoice(inv, include_details=True)})
 
@@ -586,7 +590,7 @@ class ReceiptListAPIView(View):
             "payment__invoice__payments",
         )
 
-        if request.user.role == User.Role.STUDENT:
+        if not _is_finance_staff(request.user):
             qs = qs.filter(payment__invoice__student__user=request.user)
 
         term_id = (request.GET.get("term") or "").strip()

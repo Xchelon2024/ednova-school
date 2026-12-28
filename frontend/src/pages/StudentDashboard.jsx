@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { ChevronRight, FileSpreadsheet, MessageSquare } from 'lucide-react'
+import { ChevronRight, FileSpreadsheet, MessageSquare, Wallet } from 'lucide-react'
 import Button from '../components/Button'
 import SchemeModal from '../components/SchemeModal'
+import FeesModal from '../components/FeesModal'
 import { useAuth } from '../auth/AuthContext'
 import { api } from '../lib/api'
+import { naira } from '../lib/money'
 
 function greeting(now) {
   const h = now.getHours()
@@ -19,6 +21,7 @@ export default function StudentDashboard() {
   const [attempt, setAttempt] = useState(0)
   const [now] = useState(() => new Date())
   const [subject, setSubject] = useState(null) // whose scheme of work is open
+  const [showFees, setShowFees] = useState(false)
 
   useEffect(() => {
     let current = true
@@ -54,6 +57,9 @@ export default function StudentDashboard() {
     )
   }
 
+  const owing = Number(data.fees.owing)
+  const feeLabel = owing > 0 ? `${naira(owing)} owing` : data.fees.invoices.length ? 'fully paid' : 'no invoice yet'
+
   const today = now.toLocaleDateString('en-NG', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
 
   return (
@@ -70,10 +76,22 @@ export default function StudentDashboard() {
             {data.session && `, ${data.session}`}
           </p>
         </div>
-        <Button as={Link} to="/results" variant="primary" className="px-6 py-3 text-lg">
-          <FileSpreadsheet size={20} aria-hidden="true" />
-          My results
-        </Button>
+        <div className="flex flex-wrap gap-3">
+          <Button
+            as="button"
+            type="button"
+            onClick={() => setShowFees(true)}
+            aria-haspopup="dialog"
+            className={`px-5 py-3 text-lg ${owing > 0 ? '!border-mark !bg-mark !text-mark-ink' : ''}`}
+          >
+            <Wallet size={20} aria-hidden="true" />
+            Fees: {feeLabel}
+          </Button>
+          <Button as={Link} to="/results" variant="primary" className="px-6 py-3 text-lg">
+            <FileSpreadsheet size={20} aria-hidden="true" />
+            My results
+          </Button>
+        </div>
       </header>
 
       <div className="mt-8 grid gap-4 lg:grid-cols-12">
@@ -156,6 +174,7 @@ export default function StudentDashboard() {
         )}
       </section>
 
+      {showFees && <FeesModal fees={data.fees} onClose={() => setShowFees(false)} />}
       {subject && <SchemeModal subject={subject} onClose={() => setSubject(null)} />}
     </>
   )

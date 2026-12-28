@@ -111,6 +111,8 @@ class StaffUpdateForm(forms.ModelForm):
         password = self.cleaned_data.get("password")
         if password:
             user.set_password(password)
+            # A password someone else chose should be replaced by the owner.
+            user.must_change_password = True
             
         if commit:
             user.save()

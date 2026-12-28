@@ -1,3 +1,5 @@
+from functools import wraps
+from django.core.exceptions import PermissionDenied
 from decimal import Decimal
 
 from django.contrib import messages
@@ -26,6 +28,20 @@ from django.views.decorators.http import require_POST
 
 
 
+def _handles_money(user):
+    return user.is_superuser or user.role in ("SUPER_ADMIN", "ADMIN", "ACCOUNTANT")
+
+
+def finance_only(view):
+    """School-wide money pages: admins and accountants only."""
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not _handles_money(request.user):
+            raise PermissionDenied
+        return view(request, *args, **kwargs)
+    return wrapped
+
+
 def get_active_session():
     """Helper to retrieve the active/current AcademicSession regardless of field name."""
     if hasattr(AcademicSession, 'is_active'):
@@ -42,6 +58,7 @@ def get_active_term(academic_session):
     return term or AcademicTerm.objects.filter(academic_session=academic_session).order_by("start_date").first()
 
 @login_required
+@finance_only
 def finance_dashboard(request):
 
     
@@ -202,6 +219,7 @@ def finance_dashboard(request):
 
     
 @login_required
+@finance_only
 def fee_structure_list(request):
     from_student = request.GET.get("from") == "student"
 
@@ -240,6 +258,7 @@ def fee_structure_list(request):
 
 
 @login_required
+@finance_only
 def create_fee_structure(request):
 
     academic_session = get_active_session()
@@ -347,6 +366,7 @@ def create_fee_structure(request):
 
 
 @login_required
+@finance_only
 def fee_structure_detail(request, fee_structure_id):
 
     fee_structure = get_object_or_404(
@@ -392,6 +412,7 @@ def fee_structure_detail(request, fee_structure_id):
     )
 
 @login_required
+@finance_only
 def invoice_list(request):
 
     academic_session = get_active_session()
@@ -505,7 +526,10 @@ def invoice_detail(request, invoice_id):
 
     else:
 
-        # Non-student users access the full finance interface
+        # Only admins and accountants may open other people's invoices
+        if not _handles_money(request.user):
+            raise PermissionDenied
+
         from_student = False
 
     payments = invoice.payments.all().order_by(
@@ -525,6 +549,7 @@ def invoice_detail(request, invoice_id):
         context,
     )
 @login_required
+@finance_only
 def record_payment(request, invoice_id):
 
     # Finance actions are restricted to authorized staff
@@ -623,6 +648,10 @@ def receipt_detail(request, receipt_id):
         pk=receipt_id,
     )
 
+    # A student sees only their own receipt
+    if not _handles_money(request.user) and receipt.payment.invoice.student.user != request.user:
+        raise PermissionDenied
+
     return render(
         request,
         "finance/receipt.html",
@@ -633,6 +662,7 @@ def receipt_detail(request, receipt_id):
     )
 
 @login_required
+@finance_only
 def generate_invoices(request, fee_structure_id):
 
     fee_structure = get_object_or_404(
@@ -691,6 +721,7 @@ def generate_invoices(request, fee_structure_id):
     )
 
 @login_required
+@finance_only
 def student_financial_account(request, student_id):
 
     student = get_object_or_404(
@@ -749,6 +780,7 @@ def student_financial_account(request, student_id):
 
 
 @login_required
+@finance_only
 def receipt_list(request):
     academic_session = get_active_session()
     if not academic_session:
@@ -811,6 +843,7 @@ def receipt_list(request):
 
 
 @login_required
+@finance_only
 def outstanding_fees_report(request):
 
     academic_session = get_active_session()
@@ -921,6 +954,7 @@ def outstanding_fees_report(request):
 
 
 @login_required
+@finance_only
 def result_access_control(request, student_id):
 
     student = get_object_or_404(
@@ -978,6 +1012,7 @@ def result_access_control(request, student_id):
     )
 
 @login_required
+@finance_only
 def add_invoice_charge(request, invoice_id):
 
     # Finance actions are restricted to authorized staff
@@ -1077,6 +1112,10 @@ def receipt_detail(request, receipt_id):
         ),
         pk=receipt_id,
     )
+    # A student sees only their own receipt
+    if not _handles_money(request.user) and receipt.payment.invoice.student.user != request.user:
+        raise PermissionDenied
+
     return render(
         request,
         "finance/receipt.html",
@@ -1088,6 +1127,7 @@ def receipt_detail(request, receipt_id):
 
 
 @login_required
+@finance_only
 @require_POST
 def send_receipt_email_view(request, receipt_id):
     receipt = get_object_or_404(

@@ -10,6 +10,7 @@ from django.views import View
 from apps.academics.models import AcademicSession, AcademicTerm, ClassSubject, SchemeOfWork
 from apps.accounts.models import User
 from apps.communications.models import MessageThread
+from apps.finance.models import Invoice
 from apps.staff.models import TeacherSubject
 from apps.students.models import Student
 from core.models import SchoolCalendar
@@ -85,6 +86,45 @@ class StudentSchemeAPIView(View):
         })
 
 
+def fees_of(student):
+    """Every invoice and receipt for this student, across all terms (old debts still count)."""
+    invoices = (
+        Invoice.objects.filter(student=student)
+        .select_related("fee_structure__academic_session", "fee_structure__academic_term")
+        .prefetch_related("items", "payments__receipt")
+        .order_by("-issue_date", "-id")
+    )
+    money = lambda value: f"{value:.2f}"
+    rows, receipts, owing = [], [], 0
+    for invoice in invoices:
+        balance = invoice.balance
+        owing += max(balance, 0)
+        fee = invoice.fee_structure
+        term = f"{fee.academic_term.get_name_display()}, {fee.academic_session.name}"
+        rows.append({
+            "id": invoice.id,
+            "number": invoice.invoice_number,
+            "term": term,
+            "total": money(invoice.total_amount),
+            "paid": money(invoice.amount_paid),
+            "balance": money(balance),
+            "due": invoice.due_date.isoformat() if invoice.due_date else None,
+            "items": [{"name": i.name, "amount": money(i.amount)} for i in invoice.items.all()],
+        })
+        for payment in invoice.payments.all():
+            receipt = getattr(payment, "receipt", None)
+            if receipt:
+                receipts.append({
+                    "id": receipt.id,
+                    "number": receipt.receipt_number,
+                    "amount": money(payment.amount),
+                    "date": payment.payment_date.isoformat(),
+                    "method": payment.get_method_display(),
+                })
+    receipts.sort(key=lambda r: (r["date"], r["id"]), reverse=True)
+    return {"owing": money(owing), "invoices": rows, "receipts": receipts}
+
+
 class StudentDashboardAPIView(View):
     def get(self, request):
         if not request.user.is_authenticated:
@@ -125,5 +165,6 @@ class StudentDashboardAPIView(View):
                 {"id": cs.subject_id, "name": cs.subject.name, "teacher": teachers.get(cs.subject_id, "")} for cs in class_subjects
             ],
             "messages": recent,
+            "fees": fees_of(student),
             "unread": threads.filter(is_read_by_student=False).count(),
         })
