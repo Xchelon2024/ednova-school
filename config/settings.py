@@ -211,3 +211,9 @@ SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 STAFF_CLOCK_START = "07:30"
 STAFF_CLOCK_GRACE_MINUTES = 20
+
+# Email (receipts). Set these two in the Render dashboard under Environment.
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "")   # a sender verified in Brevo
+EMAIL_FROM_NAME = os.environ.get("EMAIL_FROM_NAME") or "EdNova School"
+EMAIL_BACKEND = "config.brevo.BrevoBackend"

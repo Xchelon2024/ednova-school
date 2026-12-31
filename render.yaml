@@ -24,7 +24,11 @@ services:
         value: 3.12.7
       - key: NODE_VERSION
         value: 22
-      - key: EMAIL_HOST_PASSWORD
+      - key: BREVO_API_KEY
+        sync: false
+      - key: DEFAULT_FROM_EMAIL
+        sync: false
+      - key: EMAIL_FROM_NAME
         sync: false
       - key: DJANGO_SUPERUSER_USERNAME
         sync: false

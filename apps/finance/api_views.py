@@ -22,6 +22,7 @@ from .models import (
     Receipt,
     ResultAccessControl,
 )
+from .emails import send_payment_receipt_email
 from .services import generate_invoices_for_fee_structure
 
 
@@ -639,6 +640,6 @@ class ReceiptSendEmailAPIView(View):
 
         ok, message = send_payment_receipt_email(receipt)
         return JsonResponse(
-            {"ok": ok, "message": message},
+            {"ok": ok, "message": message, "error": "" if ok else message},
             status=200 if ok else 400,
         )

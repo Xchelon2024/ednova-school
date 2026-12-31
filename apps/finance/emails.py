@@ -3,17 +3,16 @@ from django.core.mail import send_mail
 
 
 def send_payment_receipt_email(receipt):
+    if not (settings.BREVO_API_KEY and settings.DEFAULT_FROM_EMAIL):
+        return False, "Email is not set up yet. Add BREVO_API_KEY and DEFAULT_FROM_EMAIL."
+
     invoice = receipt.payment.invoice
     student = invoice.student
     user = student.user
 
     guardian_email = (getattr(student, "guardian_email", "") or "").strip()
     student_email = (getattr(user, "email", "") or "").strip()
-    recipient_email = (getattr(student, "guardian_email", "") or "").strip()
-    if not recipient_email:
-        return False, "No guardian email is on file for this student."
-
-
+    recipient_email = guardian_email or student_email
     if not recipient_email:
         return False, "No parent/guardian or student email address is set for this record."
 
@@ -61,7 +60,7 @@ def send_payment_receipt_email(receipt):
         send_mail(
             subject=subject,
             message="\n".join(lines),
-            from_email=getattr(settings, "DEFAULT_FROM_EMAIL", None) or settings.EMAIL_HOST_USER,
+            from_email=settings.DEFAULT_FROM_EMAIL,
             recipient_list=[recipient_email],
             fail_silently=False,
         )
