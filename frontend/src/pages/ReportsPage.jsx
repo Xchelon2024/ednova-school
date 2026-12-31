@@ -477,7 +477,13 @@ export default function ReportsPage() {
                                 href={`/reports/student/${st.id}/`}
                                 className="rounded border border-blue-600 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50"
                               >
-                                View
+                                Term
+                              </a>
+                              <a
+                                href={`/reports/reports/annual/${st.id}/${sessionId}/`}
+                                className="rounded border border-blue-600 px-2.5 py-1 text-xs font-semibold text-blue-700 hover:bg-blue-50"
+                              >
+                                Annual
                               </a>
 
                               {st.access_allowed ? (

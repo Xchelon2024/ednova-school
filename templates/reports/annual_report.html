@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Annual Student Report Sheet - {{ student.get_full_name }}</title>
+    <title>Annual Student Report Sheet - {{ student.user.get_full_name }}</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     
     <style>
@@ -143,8 +143,8 @@
         </div>
         <div class="col-2 text-center">
             <div class="border rounded bg-light d-flex align-items-center justify-content-center" style="width: 50px; height: 55px; margin: auto; font-size: 8px; font-weight: bold;">
-                {% if student.passport_photo %}
-                    <img src="{{ student.passport_photo.url }}" alt="Photo" style="width: 100%; height: 100%; object-fit: cover;">
+                {% if student.passport %}
+                    <img src="{{ student.passport.url }}" alt="Photo" style="width: 100%; height: 100%; object-fit: cover;">
                 {% else %}
                     PHOTO
                 {% endif %}
@@ -154,16 +154,16 @@
 
     <!-- Student & Term Banner -->
     <div class="report-banner">
-       <td>{{ student.first_name|upper }} {{ student.last_name|upper }}</td> — {{ session.name }} ANNUAL STUDENT REPORT SHEET
+       {{ student.user.first_name|upper }} {{ student.user.last_name|upper }} — {{ session.name }} ANNUAL STUDENT REPORT SHEET
     </div>
 
     <!-- Student Bio Data -->
     <table class="table-custom">
         <tr>
             <th class="text-start-custom" style="width: 12%;">SURNAME:</th>
-            <td class="text-start-custom" style="width: 21%;">{{ student.last_name|upper }}</td>
+            <td class="text-start-custom" style="width: 21%;">{{ student.user.last_name|upper }}</td>
             <th class="text-start-custom" style="width: 12%;">OTHER NAMES:</th>
-            <td class="text-start-custom" style="width: 21%;">{{ student.first_name|upper }} {{ student.middle_name|default:""|upper }}</td>
+            <td class="text-start-custom" style="width: 21%;">{{ student.user.first_name|upper }} {{ student.middle_name|default:""|upper }}</td>
             <th class="text-start-custom" style="width: 12%;">CLASS:</th>
             <td class="text-start-custom" style="width: 22%;">{{ student.class_arm|default:"N/A" }}</td>
         </tr>
@@ -203,9 +203,9 @@
                 <tr>
                     <td>{{ forloop.counter }}</td>
                     <td class="text-start-custom fw-bold">{{ item.subject.name|upper }}</td>
-                    <td>{{ item.first_term|floatformat:1 }}</td>
-                    <td>{{ item.second_term|floatformat:1 }}</td>
-                    <td>{{ item.third_term|floatformat:1 }}</td>
+                    <td>{% if item.has_first %}{{ item.first_term|floatformat:1 }}{% else %}-{% endif %}</td>
+                    <td>{% if item.has_second %}{{ item.second_term|floatformat:1 }}{% else %}-{% endif %}</td>
+                    <td>{% if item.has_third %}{{ item.third_term|floatformat:1 }}{% else %}-{% endif %}</td>
                     <td class="fw-bold">{{ item.annual_average|floatformat:2 }}</td>
                     <td class="text-start-custom">
                         {% if item.annual_average >= 75 %}Distinction
@@ -226,10 +226,12 @@
     <table class="table-custom">
         <tr style="background-color: #f8fafc;">
             <td class="text-start-custom fw-bold" style="width: 25%;">SUBJECTS TAKEN: {{ subject_results|length }}</td>
-            <td class="text-start-custom fw-bold" style="width: 25%;">CUMULATIVE AVERAGE: {{ promotion_result.overall_average|default:"0.00"|floatformat:2 }}%</td>
+            <td class="text-start-custom fw-bold" style="width: 25%;">CUMULATIVE AVERAGE: {{ overall_annual_average|floatformat:2 }}%</td>
             <td class="fw-bold" style="width: 50%;">
                 PROMOTION STATUS: 
-                {% if promotion_result.eligible %}
+                {% if not promotion_result %}
+                    <span class="text-muted">-</span>
+                {% elif promotion_result.eligible %}
                     <span class="text-success">PROMOTED</span>
                 {% else %}
                     <span class="text-danger">HELD BACK</span>
@@ -348,7 +350,9 @@
             </td>
             <td class="text-start-custom" style="width: 50%; height: 42px; vertical-align: top;">
                 <strong style="color: #1e3a8a;">Principal's Decision & Remark:</strong><br>
-                {% if promotion_result.eligible %}
+                {% if not promotion_result %}
+                    <span></span>
+                {% elif promotion_result.eligible %}
                     <span>Promoted to the next class based on full-year performance.</span>
                 {% else %}
                     <span class="text-danger">

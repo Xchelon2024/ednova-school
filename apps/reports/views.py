@@ -26,6 +26,7 @@ from apps.academics.models import (
 )
 from apps.finance.models import ResultAccessControl
 from apps.finance.services import can_access_results
+from apps.promotions.utils import evaluate_student_annual_promotion
 from apps.results.grading import calculate_grade
 from apps.results.models import AssessmentType, Result
 from apps.staff.models import ClassTeacher, Staff
@@ -489,7 +490,17 @@ class AnnualReportCardView(LoginRequiredMixin, View):
         )
         og = calculate_grade(overall, max_total)
 
+        # A promotion decision only makes sense once third term is in, and only while
+        # the student is still in the class these results belong to.
+        promotion_result = None
+        has_third = any(r["has_third"] for r in subject_results)
+        if has_third and student.class_arm_id and results.filter(
+            student_subject__class_subject__academic_class=student.class_arm.academic_class
+        ).exists():
+            promotion_result = evaluate_student_annual_promotion(student, session)
+
         return render(request, "reports/annual_report.html", {
+            "promotion_result": promotion_result,
             "student": student,
             "session": session,
             "subject_results": subject_results,

@@ -11,6 +11,9 @@ from apps.academics.models import AcademicSession, AcademicTerm, ClassSubject, S
 from apps.accounts.models import User
 from apps.communications.models import MessageThread
 from apps.finance.models import Invoice
+from apps.finance.services import can_access_results
+from apps.reports.ranking import term_slot
+from apps.results.models import Result
 from apps.staff.models import TeacherSubject
 from apps.students.models import Student
 from core.models import SchoolCalendar
@@ -125,6 +128,32 @@ def fees_of(student):
     return {"owing": money(owing), "invoices": rows, "receipts": receipts}
 
 
+def annual_report_of(student):
+    """Link to the latest annual report card, or why there is none yet."""
+    if not can_access_results(student):
+        return {"url": None, "note": "Annual report is restricted. Please see the school accounts office."}
+
+    published = (
+        Result.objects.filter(
+            student_subject__student=student,
+            result_sheet__published=True,
+            assessment__active=True,
+        )
+        .values_list(
+            "result_sheet__academic_session_id",
+            "result_sheet__academic_session__name",
+            "result_sheet__academic_term__name",
+        )
+        .distinct()
+    )
+    third_terms = sorted((name, sid) for sid, name, term in published if term_slot(term) == 3)
+    if not third_terms:
+        return {"url": None, "note": "Annual report opens after third term results are published."}
+
+    name, session_id = third_terms[-1]
+    return {"url": f"/reports/reports/annual/{student.id}/{session_id}/", "session": name, "note": ""}
+
+
 class StudentDashboardAPIView(View):
     def get(self, request):
         if not request.user.is_authenticated:
@@ -166,5 +195,6 @@ class StudentDashboardAPIView(View):
             ],
             "messages": recent,
             "fees": fees_of(student),
+            "annualReport": annual_report_of(student),
             "unread": threads.filter(is_read_by_student=False).count(),
         })

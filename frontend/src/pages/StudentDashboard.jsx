@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
-import { ChevronRight, FileSpreadsheet, MessageSquare, Wallet } from 'lucide-react'
+import { Award, ChevronRight, FileSpreadsheet, MessageSquare, Wallet } from 'lucide-react'
 import Button from '../components/Button'
 import SchemeModal from '../components/SchemeModal'
 import FeesModal from '../components/FeesModal'
@@ -91,6 +91,20 @@ export default function StudentDashboard() {
             <FileSpreadsheet size={20} aria-hidden="true" />
             My results
           </Button>
+          {data.annualReport?.url ? (
+            <Button href={data.annualReport.url} className="px-6 py-3 text-lg">
+              <Award size={20} aria-hidden="true" />
+              Annual report
+            </Button>
+          ) : (
+            <Button as="button" type="button" disabled className="px-6 py-3 text-lg opacity-50">
+              <Award size={20} aria-hidden="true" />
+              Annual report
+            </Button>
+          )}
+          {data.annualReport?.note && (
+            <p className="w-full text-sm text-muted">{data.annualReport.note}</p>
+          )}
         </div>
       </header>
 
