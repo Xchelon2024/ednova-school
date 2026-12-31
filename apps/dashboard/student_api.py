@@ -128,30 +128,28 @@ def fees_of(student):
     return {"owing": money(owing), "invoices": rows, "receipts": receipts}
 
 
-def annual_report_of(student):
-    """Link to the latest annual report card, or why there is none yet."""
+def annual_report_of(student, session, term):
+    """Annual report card link. None outside third term, so no button is shown."""
+    if not term or term_slot(term.name) != 3:
+        return None
+
     if not can_access_results(student):
         return {"url": None, "note": "Annual report is restricted. Please see the school accounts office."}
 
     published = (
         Result.objects.filter(
             student_subject__student=student,
+            result_sheet__academic_session=session,
             result_sheet__published=True,
             assessment__active=True,
         )
-        .values_list(
-            "result_sheet__academic_session_id",
-            "result_sheet__academic_session__name",
-            "result_sheet__academic_term__name",
-        )
+        .values_list("result_sheet__academic_term__name", flat=True)
         .distinct()
     )
-    third_terms = sorted((name, sid) for sid, name, term in published if term_slot(term) == 3)
-    if not third_terms:
+    if not any(term_slot(name) == 3 for name in published):
         return {"url": None, "note": "Annual report opens after third term results are published."}
 
-    name, session_id = third_terms[-1]
-    return {"url": f"/reports/reports/annual/{student.id}/{session_id}/", "session": name, "note": ""}
+    return {"url": f"/reports/reports/annual/{student.id}/{session.id}/", "note": ""}
 
 
 class StudentDashboardAPIView(View):
@@ -195,6 +193,6 @@ class StudentDashboardAPIView(View):
             ],
             "messages": recent,
             "fees": fees_of(student),
-            "annualReport": annual_report_of(student),
+            "annualReport": annual_report_of(student, session, term),
             "unread": threads.filter(is_read_by_student=False).count(),
         })

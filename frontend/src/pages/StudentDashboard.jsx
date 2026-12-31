@@ -91,7 +91,7 @@ export default function StudentDashboard() {
             <FileSpreadsheet size={20} aria-hidden="true" />
             My results
           </Button>
-          {data.annualReport?.url ? (
+          {data.annualReport && (data.annualReport.url ? (
             <Button href={data.annualReport.url} className="px-6 py-3 text-lg">
               <Award size={20} aria-hidden="true" />
               Annual report
@@ -101,7 +101,7 @@ export default function StudentDashboard() {
               <Award size={20} aria-hidden="true" />
               Annual report
             </Button>
-          )}
+          ))}
           {data.annualReport?.note && (
             <p className="w-full text-sm text-muted">{data.annualReport.note}</p>
           )}

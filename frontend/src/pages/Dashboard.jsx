@@ -368,7 +368,7 @@ function DashboardView({ att, overview }) {
           )}
           {teaching && (
             <Button as={Link} to="/reports">
-              Term &amp; annual reports
+              View reports
             </Button>
           )}
           {money && (
