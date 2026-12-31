@@ -26,7 +26,9 @@ def get_student_report_data(
 
     student_subjects = (
         StudentSubject.objects
-        .filter(student=student)
+        # Only the current class: promoted students keep their old subject links.
+        .filter(student=student, class_subject__academic_class=student.academic_class)
+        .order_by("class_subject__subject__name")
         .select_related(
             "class_subject__subject",
             "student__user",
