@@ -97,8 +97,6 @@ def build_class_cards(class_arm, session, term, *, published_only=True, only_ids
     assessments = list(AssessmentType.objects.filter(active=True).order_by("order"))
     max_total = sum((Decimal(str(a.score)) for a in assessments), Decimal("0")) or Decimal("100")
 
-    print("DEBUG students:", [(s.id, type(s)) for s in students[:2]])
-    print("DEBUG session/term:", type(session), type(term))
 
     results = Result.objects.filter(
         student_subject__student__in=students,
@@ -155,6 +153,19 @@ def build_class_cards(class_arm, session, term, *, published_only=True, only_ids
                 complete_ids.add(st.id)
 
     positions = rank_students(averages, complete_ids)
+
+    # Position in each subject, among classmates with a published score in it.
+    subject_scores = defaultdict(dict)
+    for sid, rows in rows_by_student.items():
+        for row in rows:
+            subject_scores[row["subject"].id][sid] = row["average"]
+    for subject_id, scores in subject_scores.items():
+        places = rank_students(scores, set(scores))
+        for sid in scores:
+            for row in rows_by_student[sid]:
+                if row["subject"].id == subject_id:
+                    row["position"] = ordinal(places[sid])
+
     incomplete_count = sum(1 for s in students if s.active and s.id not in complete_ids)
 
     targets = [s for s in students if only_ids is None or s.id in only_ids]

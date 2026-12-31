@@ -645,7 +645,32 @@ export default function ResultsPage() {
               {overview.student_report.registration_number} • {overview.student_report.class_label}
             </p>
 
-            {overview.student_report.rows.length === 0 ? (
+            {overview.student_report.summary && (
+              <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {[
+                  ['Overall average', `${overview.student_report.summary.average.toFixed(2)}%`],
+                  ['Overall grade', overview.student_report.summary.grade],
+                  ['Position in class', overview.student_report.summary.position],
+                  ['Number in class', overview.student_report.summary.class_size],
+                ].map(([label, value]) => (
+                  <div key={label} className="rounded-lg border border-slate-200 bg-slate-50 p-3">
+                    <dt className="text-xs font-semibold uppercase tracking-wide text-slate-500">{label}</dt>
+                    <dd className="mt-1 text-2xl font-bold text-slate-900">{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+            {overview.student_report.summary?.position === 'Pending' && (
+              <p className="mt-2 text-xs text-slate-500">
+                Your class position appears once all your subject results are published.
+              </p>
+            )}
+
+            {overview.student_report.restricted ? (
+              <p className="mt-6 text-sm text-rose-700">
+                Your results are restricted. Please see the school accounts office.
+              </p>
+            ) : overview.student_report.rows.length === 0 ? (
               <p className="mt-6 text-sm text-slate-500">
                 No published results available for this term yet.
               </p>
@@ -662,6 +687,7 @@ export default function ResultsPage() {
                       ))}
                       <th className="px-3 py-2 text-center font-semibold text-slate-700">Total</th>
                       <th className="px-3 py-2 text-center font-semibold text-slate-700">Grade</th>
+                      <th className="px-3 py-2 text-center font-semibold text-slate-700">Position</th>
                       <th className="px-3 py-2 text-left font-semibold text-slate-700">Remark</th>
                     </tr>
                   </thead>
@@ -676,11 +702,37 @@ export default function ResultsPage() {
                         ))}
                         <td className="px-3 py-2 text-center font-semibold">{r.total}</td>
                         <td className="px-3 py-2 text-center font-bold">{r.grade}</td>
+                        <td className="px-3 py-2 text-center">{r.position}</td>
                         <td className="px-3 py-2 text-slate-600">{r.remark}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+
+            {overview.student_report.rows.length > 0 && (
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                {[
+                  ['Affective domain', overview.student_report.domains?.affective],
+                  ['Psychomotor domain', overview.student_report.domains?.psychomotor],
+                ].map(([title, items]) =>
+                  items?.length ? (
+                    <div key={title} className="rounded-lg border border-slate-200 p-3">
+                      <h3 className="text-sm font-bold text-slate-800">{title}</h3>
+                      <ul className="mt-2 divide-y divide-slate-100 text-sm">
+                        {items.map((d) => (
+                          <li key={d.name} className="flex justify-between py-1">
+                            <span className="text-slate-700">{d.name}</span>
+                            <span className="font-semibold text-slate-900">
+                              {d.rating ? `${d.rating} / 5` : 'Not rated'}
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  ) : null
+                )}
               </div>
             )}
 
